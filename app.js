@@ -60,7 +60,7 @@ $('say').textContent=S.N?`집값이 ${ok(p0)}에서 ${ok(z.p)}이 되고, 그동
 $('b0').textContent=w+' 손익';$('b1').textContent=sg(e)+'만원';$('b1').style.color=`var(--${win?'a':'neg'})`;$('b2').textContent=ok(b);$('b3').textContent=ok(z.p);
 $('p1h').textContent=`처음 ${S.S}년`;$('p2h').textContent=`그 뒤 (${S.S+1}년째부터)`;$('p2').classList.toggle('off',S.N<=S.S);
 const ng=S.N?((b/p0)**(1/S.N)-1)*100:0;$('need').innerHTML=S.N?row('본전을 지키는 데 필요한 집값 변화',(ng>0?'해마다 ':'해마다 ')+pc(ng),ng<0?`해마다 ${Math.abs(ng).toFixed(1)}%씩 내려도 ${S.N}년 뒤 본전입니다.`:`해마다 이만큼은 올라야 ${S.N}년 뒤 본전입니다.`)+row('예상 집값에서 남는 여유',sg(z.p-b)+'만원',`집값이 예상보다 ${Math.abs((b/z.p-1)*100).toFixed(1)}% ${b<z.p?'낮아도 본전':'높아야 본전'}`)+row('그때 남은 대출',n(z.b)+'만원',`지금 ${n(B0)}만원에서 원금 ${n(z.cp)}만원을 갚은 뒤`):'';
-main(z);years();heat(z);scen();tor();rateC();deal();
+main(z);simShare(z);years();heat(z);scen();tor();rateC();deal();
 const q=irr(S,z),when=S.N?S.N+'년 뒤에 팔면':'지금 팔면',man=v=>n(Math.abs(v))+'만원';
 $('ih').textContent=!q?'팔면 내 손에 얼마가 남을까':q.end>=0?`${when} 내 손에 ${ok(q.end)}이 남습니다`:`${when} 대출을 다 못 갚고 ${man(q.end)}이 모자랍니다`;
 $('invd').hidden=!q;$('inv').innerHTML=q?row('팔아서 대출 갚고 남는 돈',ok(q.end),z.b<1?'그때는 대출을 다 갚은 뒤입니다.':`집값 ${ok(z.p)}에서 남은 대출 ${ok(z.b)}을 갚은 뒤`)+row('그때까지 내가 넣은 돈',ok(q.put),all()?`처음 낸 ${n(S.buy*1e4-BOR)}만원과 그동안 은행에 낸 돈을 모두 더한 값`:'지금 이 집에 든 내 돈과 앞으로 은행에 낼 돈을 더한 값')+row(q.end>=q.put?'그래서 버는 돈':'그래서 잃는 돈',sg(q.end-q.put)+'만원'):'<p class="sub">보는 시점을 1년 뒤 이상으로 옮겨 보세요.</p>';
@@ -96,6 +96,7 @@ function nudge(k,w){const h=home(k),a=stops(k,GR[k][1]);if(h>=FD[k][2]&&h<=FD[k]
 document.querySelectorAll('.nd').forEach(b=>b.onclick=()=>nudge(b.dataset.k,+b.dataset.w));
 for(const k in FD)$('n_'+k).addEventListener('change',e=>{const f=FD[k],v=parseFloat(e.target.value);const q=isFinite(v)?Math.min(f[3],Math.max(f[2],k=='N'||k=='S'?Math.round(v):v)):S[k];if(q===S[k])e.target.value=+(+q).toFixed(2);else{S[k]=q;if(k=='p')U.pm=1;later()}});
 for(const k of['basis','hx','hy'])$(k).onclick=e=>{const b=e.target.closest('[data-v]');if(b){U[k]=b.dataset.v;run()}};
+$('fy').onclick=e=>{const b=e.target.closest('[data-n]');if(b){S.N=+b.dataset.n;run()}};
 $('yrs').onclick=e=>{const b=e.target.closest('.yr');if(b){S.N=+b.dataset.n;run()}};
 $('heat').onclick=e=>{const d=e.target.dataset;if(d.x===undefined)return;const y=+d.y,x=+d.x;if(U.hy=='year')S.N=y;else if(!S.N)S.N=1;if(U.hy=='rate')S.r1=S.r2=y;if(U.hy=='extra')S.x=y;const g=U.hx=='g'?x:((x/S.p)**(1/S.N)-1)*100;S.g1=S.g2=g;run()};
 $('save').onclick=()=>{if(MY.length>=6)MY.shift();let i=1;while(MY.some(m=>m.name=='내 조건 '+i))i++;MY.push({name:'내 조건 '+i,S:{S:S.S,g1:S.g1,r1:S.r1,g2:S.g2,r2:S.r2,x:S.x}});run()};
@@ -180,6 +181,17 @@ function sched(rate,lo=0,lx=0,term=1){const r=rate/1200,p0=pmt(B0,r,LEFT);let b=
   return{rows,it,m:rows.length,p:rows[0]?rows[0].i+rows[0].q:0,e0,tot:it+B0}}
 const seg=(id,L)=>{const t=L.reduce((a,d)=>a+d[1],0);$(id).innerHTML=L.map(d=>`<i style="width:${d[1]/t*100}%;background:var(--${d[2]})" data-t="${d[0]} ${big(d[1])}, ${(d[1]/t*100).toFixed(1)}%"></i>`).join('')};
 const dot=c=>`<i style="background:var(--${c})"></i>`;
+// 집값(v)을 처음 넣은 돈, 상환한 원금(pr), 집값 변화, 남은 대출(b)로 나눈다. 앞의 셋을 더하면 내 몫이고, 낸 이자(it)는 내 몫에 남지 않아 따로 뺀다.
+function share(id,o,s,w=['지금까지','집값이']){const by=S.buy*1e4,own=by-BOR,g=o.v-by,eq=o.v-o.b,net=g-o.it,part=own>=0&&g>=0,t=c=>part?dot(c):'';
+  seg(id,(part?[['처음 넣은 내 돈',own,'a'],['상환한 원금',o.pr,'c'],['집값이 오른 돈',g,'d']]:[['내 몫',Math.max(eq,0),'a']]).concat([['남은 대출',o.b,'b']]).filter(d=>d[1]>0));
+  return row(t('a')+'처음 넣은 내 돈',man_(own))+row(t('c')+'상환한 원금',man_(o.pr),`${w[0]} 은행에 낸 돈 ${man_(o.pr+o.it)}에서 이자 ${man_(o.it)}을 뺀 돈`)+row('<b>순수 내 돈</b>',man_(own+o.pr),'처음 넣은 돈 + 상환한 원금')
+    +row(t('d')+w[1]+(g<0?' 내린 돈':' 오른 돈'),sg(g)+'만원')+row(`<b>${part?'':dot('a')}내 몫</b>`,man_(eq),`순수 내 돈 ${g<0?'−':'+'} ${w[1]} ${g<0?'내린':'오른'} 돈`)+row(dot('b')+'남은 대출',man_(o.b),s)
+    +row(`<b>이자까지 뺀 ${net<0?'손실':'수익'}</b>`,`<span style="color:var(--${net<0?'neg':'a'})">${sg(net)}만원</span>`,`${w[1]} ${g<0?'내린':'오른'} 돈 ${sg(g)}만원에서 이자 ${man_(o.it)}을 뺀 돈`)}
+function simShare(z){const v=z.p*(1-S.sell/100),e=v-z.b,d=e-(S.p*1e4-B0),w=S.N?S.N+'년 뒤':'지금';
+  $('fsh').textContent=e>=0?`${w} 내 몫은 ${ok(e)}입니다`:`${w} 대출이 집값보다 ${man_(-e)} 많습니다`;
+  $('fss').textContent=`${w} 집값 ${ok(z.p)}에서 ${S.sell?`파는 비용 ${S.sell}%와 `:''}남은 대출 ${ok(z.b)}을 뺀 돈입니다.${S.N?` 지금 내 몫 ${ok(S.p*1e4-B0)}보다 ${man_(Math.abs(d))} ${d<0?'적습니다':'많습니다'}.`:''}`;
+  $('fl2').innerHTML=share('fb',{v,b:z.b,pr:R0+z.cp,it:I0+z.ci},S.N?`지금 ${man_(B0)}에서 ${man_(z.cp)}을 더 갚은 뒤`:'',[S.N?'그때까지':'지금까지',S.sell?'파는 비용을 빼고 집값이':'집값이'])+'<p class="sub" style="margin:8px 0 0">집을 산 때부터 모두 더한 값입니다.</p>';
+  $('fy').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n==S.N))}
 function home_(){const p=S.p*1e4,by=S.buy*1e4,g=p-by-I0,eq=p-B0;
   $('top').textContent=`지금까지 ${man_(Math.abs(g))} ${g<0?'손해':'이득'}`;$('tops').textContent=`집값이 ${man_(Math.abs(p-by))} ${p<by?'내리는':'오르는'} 동안 이자를 ${man_(I0)} 냈습니다.`;
   $('k_p').textContent=ok(p);$('k_b').textContent=ok(B0);$('k_e').textContent=ok(eq);
@@ -199,8 +211,7 @@ function home_(){const p=S.p*1e4,by=S.buy*1e4,g=p-by-I0,eq=p-B0;
   $('yl').innerHTML=Y.map((d,i)=>`<div class="yb"><b>${d[0]}</b><span class="t" style="--z:${z0}%"><i style="left:${V[i]<0?z0+V[i]/R*100:z0}%;width:${Math.max(.6,Math.abs(V[i])/R*100)}%;background:var(--${V[i]<0?'neg':'a'})"></i></span><b>${sg(V[i])}만원</b><span class="sub">집값 ${d[1]===null?'거래 없음':sg(d[1])+'만원'}, 이자 −${n(d[2])}만원${d[3]?'. 거래가 적어 대략입니다':''}</span></div>`).reverse().join('');
   // 내 몫
   const own=by-BOR;$('eh').textContent=eq>=0?`집값 ${ok(p)} 중 ${ok(eq)}이 내 몫입니다`:`대출이 집값보다 ${man_(-eq)} 많습니다`;
-  seg('eb',[['내 몫',Math.max(eq,0),'a'],['남은 대출',B0,'b']]);
-  $('el').innerHTML=row(dot('a')+'내 몫',ok(eq),`처음 ${man_(own)}에서 ${(eq/own).toFixed(1)}배가 됐습니다.`)+row(dot('b')+'남은 대출',ok(B0),`집값의 ${(B0/p*100).toFixed(1)}%. 처음에는 ${(BOR/by*100).toFixed(1)}%였습니다.`)+(eq>0?row('집값이 1% 움직이면',`내 몫 ${(p/eq).toFixed(1)}%`,`집값 1%는 ${man_(p/100)}입니다. 대출이 있어 내 돈은 더 크게 움직입니다.`)+row('이자까지 지키는 집값',ok(by+I0),`지금보다 ${Math.abs((1-(by+I0)/p)*100).toFixed(1)}% ${by+I0<p?'떨어져도 본전입니다.':'올라야 본전입니다.'}`):'')}
+  $('el').innerHTML=share('eb',{v:p,b:B0,pr:R0,it:I0},`집값의 ${(B0/p*100).toFixed(1)}%. 처음에는 ${(BOR/by*100).toFixed(1)}%였습니다.`)+(eq>0?row('집값이 1% 움직이면',`내 몫 ${(p/eq).toFixed(1)}%`,`집값 1%는 ${man_(p/100)}입니다. 대출이 있어 내 돈은 더 크게 움직입니다.`)+row('이자까지 지키는 집값',ok(by+I0),`지금보다 ${Math.abs((1-(by+I0)/p)*100).toFixed(1)}% ${by+I0<p?'떨어져도 본전입니다.':'올라야 본전입니다.'}`):'')}
 function loan_(){const z=sched(RN),end=H.at(-1).t+LEFT,paid=I0+R0,o=sched(S.lr,S.lo,S.lx,1),o2=sched(S.lr,S.lo,S.lx,0),b=sched(S.lr),ex=S.lo||S.lx,nx=pmt(B0,RN/1200,LEFT),ni=B0*RN/1200;
   $('lh').textContent=`${ok(BOR)} 빌려 ${man_(R0)} 갚았습니다`;$('ls').textContent=`${D.loan.months}번 중 ${H.length}번 냈고 ${LEFT}번 남았습니다. 마지막 납입은 ${ym(end)}입니다.`;
   seg('lb',[['갚은 원금',R0,'a'],['남은 대출',B0,'b']]);
@@ -331,7 +342,7 @@ function begin(){$('empty').hidden=!!D;$('app').hidden=!D;$('basis').hidden=$('h
   let c=0;if(D){D=clean(D);c=fill();if(c)store();setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2','lr'])if(S[k]==s.RN)S[k]=RN}
   begin();if(c)note(`${c}달치 납입을 계산해 넣었습니다.`);fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 // 새 버전이 올라왔으면 스스로 새로 연다. 입력 중이거나 창이 열려 있으면 다음 기회로 미룬다.
-const VER=11;$('ver').textContent='앱 버전 '+VER;
+const VER=12;$('ver').textContent='앱 버전 '+VER;
 async function fresher(){try{const t=await(await fetch('./?t='+Date.now(),{cache:'no-store'})).text(),v=+(t.match(/app\.js\?v=(\d+)/)||[])[1];if(v>VER&&!document.querySelector('dialog[open]')&&!/INPUT/.test(document.activeElement?.tagName)&&read('naebu.up')!==v){keep('naebu.up',v);location.reload()}}catch(e){}}
 fresher();addEventListener('visibilitychange',()=>{if(!document.hidden)fresher()});
 addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){if(fill())store();setup();list();run()}});

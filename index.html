@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b1f4b">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#10192e,#eef1f8);--sub:light-dark(#56607a,#a7b1c9);--line:light-dark(#dfe3ec,#26314f);--band:light-dark(#0b1f4b,#0d1c42);--soft:light-dark(#eef2fb,#101c3d);--hot:light-dark(#e0115f,#ff5c97);--a:light-dark(#257de0,#338ced);--b:light-dark(#f47230,#e76624);--c:light-dark(#00b894,#00a888);--neg:light-dark(#ec4647,#eb6263);--mid:light-dark(#efefef,#1d2744)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#10192e,#eef1f8);--sub:light-dark(#56607a,#a7b1c9);--line:light-dark(#dfe3ec,#26314f);--band:light-dark(#0b1f4b,#0d1c42);--soft:light-dark(#eef2fb,#101c3d);--hot:light-dark(#e0115f,#ff5c97);--a:light-dark(#257de0,#338ced);--b:light-dark(#f47230,#e76624);--c:light-dark(#00b894,#00a888);--d:light-dark(#8b5cf6,#9b72f2);--neg:light-dark(#ec4647,#eb6263);--mid:light-dark(#efefef,#1d2744)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
@@ -50,6 +50,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
 <div class="pan" id="t-sim" hidden><header><p class="sub">앞으로 이렇게 되면</p><h1 id="head"></h1><p id="say"></p>
 <div id="basis"><button data-v="all"><span>처음부터 전부</span><b id="v_all"></b></button><button data-v="now"><span>지금부터만</span><b id="v_now"></b></button></div><p class="sub" id="hint">누른 쪽 기준으로 아래 표와 그래프가 모두 바뀝니다.</p></header>
 <div id="bar" role="status"><div><div><span id="b0"></span><b id="b1"></b></div><div><span>이 집값이면 본전</span><b id="b2"></b></div><div><span>예상 집값</span><b id="b3"></b></div></div></div>
+<section class="tint"><h2 id="fsh"></h2><p class="sub" id="fss"></p><div class="seg" id="fy" role="group" aria-label="몇 년 뒤를 볼까"><button type="button" data-n="1">1년</button><button type="button" data-n="3">3년</button><button type="button" data-n="5">5년</button><button type="button" data-n="7">7년</button><button type="button" data-n="10">10년</button></div><div class="stk" id="fb"></div><div id="fl2" class="lgd"></div></section>
 <section><div class="two"><div><h2>직접 바꿔 보세요</h2><p class="sub">막대는 옆으로 밀면 한 눈금씩 넘어가고, 손을 떼면 반영됩니다. －＋는 더 조금씩 움직입니다. 더 자세한 값은 숫자를 눌러 직접 쓰세요.</p><div id="c0"></div><p class="sub" id="pnote" style="margin-top:8px"></p><button class="act" id="auto" type="button" hidden style="margin-top:0">실거래 추정값으로 되돌리기</button>
 <div class="ph"><h3 id="p1h"></h3><div id="c1"></div></div><div class="ph" id="p2"><h3 id="p2h"></h3><div id="c2"></div></div><div class="ph"><div id="c3"></div></div>
 <details><summary>기본값 바꾸기</summary><div id="c4"></div></details></div>
@@ -80,4 +81,4 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{out
 <dialog id="ask"><h2 id="aq"></h2><p id="ad"></p><div class="acts"><button class="act" id="ayes">바꾸기</button><button class="act alt" id="ano">취소</button></div></dialog>
 <p class="sub" id="ver" style="text-align:center;padding:0 16px 24px;margin:0"></p>
 <div id="msg" role="status" hidden></div><div id="tip"></div>
-<script src="app.js?v=11"></script></body></html>
+<script src="app.js?v=12"></script></body></html>
