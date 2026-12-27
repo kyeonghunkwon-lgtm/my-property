@@ -116,7 +116,17 @@ function valid(o){
   if(b<0)return'갚은 원금이 대출금보다 많습니다.';
   if(o.pays.length>o.loan.months)return'납입 횟수가 전체 회차보다 많습니다.';
   return''}
-const clean=o=>({type:'my-home',version:1,home:{name:String(o.home.name||'').slice(0,60),floor:Math.round(o.home.floor),buy:o.home.buy},loan:{amount:o.loan.amount,months:o.loan.months},pays:o.pays.map(p=>({d:p.d,rate:p.rate,pr:p.pr,it:p.it})).sort((a,b)=>a.d<b.d?-1:1),extras:(o.extras||[]).map(e=>({d:e.d,pr:e.pr})).sort((a,b)=>a.d<b.d?-1:1)});
+const clean=o=>({type:'my-home',version:1,home:{name:String(o.home.name||'').slice(0,60),floor:Math.round(o.home.floor),buy:o.home.buy},loan:{amount:o.loan.amount,months:o.loan.months},pays:o.pays.map(p=>({d:p.d,rate:p.rate,pr:p.pr,it:p.it,...(p.a?{a:1}:{})})).sort((a,b)=>a.d<b.d?-1:1),extras:(o.extras||[]).map(e=>({d:e.d,pr:e.pr})).sort((a,b)=>a.d<b.d?-1:1),nr:Object.fromEntries(Object.entries(o.nr||{}).filter(([k,v])=>/^\d{4}-\d\d$/.test(k)&&num(v,.1,20)))});
+
+// ---- 납입 자동 계산 ----
+// 금리는 세 번 낼 때마다 바뀐다. 그 첫 달에만 새 금리(nr)가 있어야 하고, 나머지는 납입일이 되면 스스로 넣는다.
+const y_m=m=>Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0');
+function nextDue(){const m=mi(D.pays.at(-1).d)+1,ds=D.pays.map(p=>+p.d.slice(8)),dd=Math.min(28,ds.reduce((a,v)=>ds.filter(x=>x==v).length>ds.filter(x=>x==a).length?v:a)),d=y_m(m)+'-'+String(dd).padStart(2,'0'),t=new Date(d),w=t.getUTCDay();
+  if(w%6==0)t.setUTCDate(t.getUTCDate()+(w?2:1));const e=t.toISOString().slice(0,10);return e.slice(0,7)==d.slice(0,7)?e:d} // 주말이면 다음 월요일
+// 은행과 같은 방식: 이자는 원 아래를 버리고, 월 납입은 금리가 바뀔 때 반올림한다.
+function calc(rate,d){const l=D.pays.at(-1),r=rate/1200,k=D.loan.months-D.pays.length,b=D.loan.amount-D.pays.reduce((a,p)=>a+p.pr,0)-D.extras.reduce((a,e)=>a+(e.d<=d?e.pr:0),0),it=Math.floor(b*r+1e-6),same=rate==l.rate&&!D.extras.some(e=>e.d>l.d&&e.d<=d),pay=same?l.pr+l.it:Math.round(r?b*r/(1-(1+r)**-k):b/k);return{it,pr:k<2?b:Math.max(0,Math.min(b,pay-it)),b}}
+const isChg=()=>D.pays.length%3==0,chgYm=()=>y_m(mi(D.pays.at(-1).d)+1+(3-D.pays.length%3)%3);
+function fill(){let c=0;while(D.pays.length<D.loan.months){const d=nextDue();if(d>today())break;const rate=isChg()?D.nr[d.slice(0,7)]:D.pays.at(-1).rate;if(rate===undefined)break;const q=calc(rate,d);if(q.b<=0)break;D.pays.push({d,rate,pr:q.pr,it:q.it,a:1});c++}return c}
 
 // ---- 자료에서 계산의 출발점 만들기 ----
 function setup(){
@@ -243,22 +253,32 @@ function goal_(){const f=N=>{const z=sim(S,N);return[be(S,z)+S.gl/(1-S.sell/100)
   $('go').innerHTML=[...new Set([1,3,5,7,10,N])].sort((a,b)=>a-b).map(k=>{const v=f(k),r=g(k);return row(`${k}년 뒤에 판다면`,ok(v[0]),r<=0?`지금보다 낮아도 됩니다(해마다 ${pc(r)}).`:`해마다 ${pc(r)} 올라야 합니다. ${v[1]>=v[0]?'지금 넣은 조건이면 넘습니다.':'지금 넣은 조건으로는 '+man_(v[0]-v[1])+' 모자랍니다.'}`)}).join('')}
 function tabs(){home_();({loan:loan_,price:price_,sim:goal_})[TAB]?.()}
 function go(k){TAB=k;for(const v of['home','loan','price','sim','rec'])$('t-'+v).hidden=v!=k;$('toph').hidden=k=='sim'&&!!D;$('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==k));scrollTo(0,0);if(D)run()}
-$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};$('duego').onclick=()=>open_('pays',-1);
+$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};$('duego').onclick=()=>{fixr=0;go('rec');rbox();$('rt_v').focus()};
 $('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab=='home'));
 
 // ---- 납입 관리 ----
 let full=0,ed=null,hand=0;
 const items=()=>[...D.pays.map((p,i)=>({k:'pays',i,...p})),...D.extras.map((p,i)=>({k:'extras',i,...p}))].sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:a.k<b.k?-1:1);
 function list(){const L=items(),b={};let q=D.loan.amount;for(const r of[...L].reverse()){q-=r.pr;b[r.k+r.i]=q}
-  $('plist').innerHTML=L.slice(0,full?1e4:6).map(r=>`<button class="pay" data-k="${r.k}" data-i="${r.i}"><span>${kd(r.d)}</span><b>${r.k=='pays'?n(r.pr+r.it):n(r.pr)}원</b><span class="sub">${r.k=='pays'?`금리 ${r.rate}%, 이자 ${n(r.it)}원, 원금 ${n(r.pr)}원`:'추가 상환'}, 남은 대출 ${n(b[r.k+r.i])}원</span></button>`).join('');
+  $('plist').innerHTML=L.slice(0,full?1e4:6).map(r=>`<button class="pay" data-k="${r.k}" data-i="${r.i}"><span>${kd(r.d)}</span><b>${r.k=='pays'?n(r.pr+r.it):n(r.pr)}원</b><span class="sub">${r.k=='pays'?`금리 ${r.rate}%, 이자 ${n(r.it)}원, 원금 ${n(r.pr)}원${r.a?' (자동 계산)':''}`:'추가 상환'}, 남은 대출 ${n(b[r.k+r.i])}원</span></button>`).join('');
   $('more').hidden=L.length<=6;$('more').textContent=full?'최근 것만 보기':`전체 ${L.length}건 보기`;
-  const last=D.pays.at(-1).d,t=today(),miss=mi(t)-mi(last)-(+t.slice(8)<+last.slice(8)?1:0);
-  $('duebox').hidden=!(miss>0);if(miss>0)$('duet').textContent=`${kym(last)} 뒤로 ${miss}달치 납입이 비어 있습니다.`;$('due').textContent=miss>0?`${kym(last)} 납입까지 들어 있습니다. 그 뒤 ${miss}달치를 추가해 주세요.`:`${kym(last)} 납입까지 모두 들어 있습니다. 줄을 누르면 고치거나 지울 수 있습니다.`}
+  const last=D.pays.at(-1),d=nextDue(),end=D.pays.length>=D.loan.months,ch=isChg(),has=ch&&D.nr[d.slice(0,7)]!==undefined,wait=!end&&ch&&!has,late=d<=today();
+  $('due').textContent=`${kym(last.d)} 납입까지 들어 있습니다. `+(end?'모든 납입이 끝났습니다.':wait?`${kym(d)} 납입부터는 새 금리가 필요합니다.`:late?'빠진 납입은 앱을 다시 열면 계산해서 넣습니다.':`다음 ${kd(d)} 납입은 그날이 되면 ${ch?D.nr[d.slice(0,7)]:last.rate}%로 계산해 넣습니다.`);
+  $('duebox').hidden=!(wait&&(late||(new Date(d)-new Date(today()))/864e5<=14));$('duet').textContent=`${kym(d)} 납입부터 새 금리를 넣어 주세요`;rbox()}
+// 금리 넣는 칸: 다음에 바뀔 금리, 또는 방금 넣은 금리 고치기
+let fixr=0;
+function lastChg(){const i=Math.floor((D.pays.length-1)/3)*3,L=D.pays.slice(i);return i&&L.every(p=>p.a)?L[0]:null}
+function rbox(){const l=lastChg(),f=fixr&&l,y=f?l.d.slice(0,7):chgYm(),v=f?l.rate:D.nr[y];$('ratebox').hidden=D.pays.length>=D.loan.months;$('rt_h').textContent=`${kym(y)}부터 낼 금리`;$('rt_v').value=v??'';$('rt_e').textContent='';
+  $('rt_s').textContent=f?'잘못 넣은 금리를 고치면 그달부터의 이자와 원금을 다시 계산합니다.':v!==undefined?`${v}%로 넣어 두었습니다. 그달이 되면 이 금리로 계산합니다.`:'은행이 알려준 금리만 넣으세요. 이자와 원금은 앱이 계산해 석 달 동안 넣습니다. 금리가 그대로여도 한 번 넣어 주세요.';
+  $('rt_f').hidden=!l;$('rt_f').textContent=f?'다음 금리로 돌아가기':`${l?kym(l.d):''} 금리 고치기`}
+function saveRate(){const v=$('rt_v').value.trim()===''?NaN:Number($('rt_v').value);if(!num(v,.1,20)){$('rt_e').textContent='금리를 3.5처럼 넣어 주세요.';return}
+  const l=lastChg(),f=fixr&&l,y=f?l.d.slice(0,7):chgYm(),old=D;D=clean({...D,nr:{...D.nr,[y]:v},pays:f?D.pays.filter(p=>p.d.slice(0,7)<y):D.pays});const c=fill(),w=valid(D);if(w){D=old;$('rt_e').textContent=w;return}fixr=0;$('rt_v').blur();change(D,c?`${v}%로 ${c}달치를 계산해 넣었습니다.`:`${kym(y)}부터 ${v}%로 계산합니다.`)}
+$('ratebox').onsubmit=e=>{e.preventDefault();saveRate()};$('rt_f').onclick=()=>{fixr=!fixr;rbox()};
 const bal=()=>D.loan.amount-items().reduce((a,r)=>a+r.pr,0);
-function guess(){const r=parseFloat($('f_rate').value),b=bal(),l=D.pays.at(-1),k=D.loan.months-D.pays.length;if(hand||!(r>=0)||k<1)return;const it=Math.round(b*r/1200),lastEx=D.extras.some(e=>e.d>l.d),pay=r==l.rate&&!lastEx?l.pr+l.it:Math.round(r?b*r/1200/(1-(1+r/1200)**-k):b/k);$('f_it').value=it;$('f_pr').value=Math.min(b,pay-it)}
+function guess(){const r=parseFloat($('f_rate').value),d=$('f_d').value;if(hand||!(r>=0)||D.pays.length>=D.loan.months)return;const q=calc(r,isD(d)?d:'9999');$('f_it').value=q.it;$('f_pr').value=q.pr}
 function open_(k,i){ed={k,i};hand=i>=0;const p=k=='pays',o=i>=0?D[k][i]:null;$('dt').textContent=(p?'납입 ':'추가 상환 ')+(o?'고치기':'추가');$('err').textContent='';document.querySelectorAll('[data-p]').forEach(e=>e.hidden=!p);$('prl').textContent=p?'원금(원)':'추가로 갚은 돈(원)';$('del').hidden=!o;$('del').textContent='지우기';
   if(o){$('f_d').value=o.d;$('f_rate').value=o.rate??'';$('f_it').value=o.it??'';$('f_pr').value=o.pr;$('fnote').textContent=''}
-  else if(p){const chg=cycle()&&D.pays.length%3==0;const l=D.pays.at(-1),m=mi(l.d)+1,ds=D.pays.map(p=>+p.d.slice(8)),dd=Math.min(28,ds.reduce((a,v)=>ds.filter(x=>x==v).length>ds.filter(x=>x==a).length?v:a));$('f_d').value=Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')+'-'+String(dd).padStart(2,'0');$('f_rate').value=l.rate;guess();$('fnote').textContent='이자와 원금은 금리로 계산한 예상값입니다. 은행 알림의 금액과 다르면 고쳐 주세요.'+(chg?' 이번 회차는 금리가 바뀌는 때이니 새 금리를 먼저 넣어 주세요.':'')}
+  else if(p){$('f_d').value=nextDue();$('f_rate').value=D.nr[nextDue().slice(0,7)]??D.pays.at(-1).rate;guess();$('fnote').textContent='보통은 앱이 알아서 넣으니 쓸 일이 없습니다. 이자와 원금은 금리로 계산한 값입니다.'}
   else{$('f_d').value=today();$('f_pr').value='';$('fnote').textContent=`지금 남은 대출은 ${n(bal())}원입니다.`}
   $('dlg').showModal()}
 function change(o,m){D=clean(o);store();setup();list();dealText();run();$('dlg').close();note(m)}
@@ -281,7 +301,7 @@ $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f
   await take(o)};
 async function take(o){const w=valid(o);if(w)return note(w);if(D&&JSON.stringify(clean(o))==JSON.stringify(D)&&!o.sim)return note('이미 들어 있는 자료입니다.');
   if(D&&!await ask('지금 폰에 있는 자료를 바꿀까요?',`불러올 파일에는 납입 ${o.pays.length}건, 추가 상환 ${(o.extras||[]).length}건이 있습니다. 지금 자료(납입 ${D.pays.length}건)는 사라집니다.`))return;
-  const cur={S,U:{...U},MY};D=clean(o);store();S={};setup();takeSim(o.sim||(cur.S.N!==undefined?{...cur,S:{...cur.S,buy:D.home.buy,r1:RN,r2:RN}}:null));begin();note('불러왔습니다. 이 폰에만 저장됩니다.');navigator.storage?.persist?.()}
+  const cur={S,U:{...U},MY};D=clean(o);fill();store();S={};setup();takeSim(o.sim||(cur.S.N!==undefined?{...cur,S:{...cur.S,buy:D.home.buy,r1:RN,r2:RN}}:null));begin();note('불러왔습니다. 이 폰에만 저장됩니다.');navigator.storage?.persist?.()}
 // 내 전용 QR: 주소의 # 뒤는 서버로 보내지지 않는다. 읽자마자 주소에서 지운다.
 const say=m=>{if(D)note(m);else{$('qmsg').textContent=m;$('qmsg').hidden=false}};
 async function fromQR(){const h=location.hash,q=location.search.startsWith('?q');if(!h.startsWith('#d=')){if(q){history.replaceState(null,'',location.pathname);if(!D)say('QR의 대출 내용이 빠진 채 열렸습니다. 폰 기본 카메라로 다시 찍어 주세요.')}return}
@@ -308,11 +328,11 @@ function begin(){$('empty').hidden=!!D;$('app').hidden=!D;$('basis').hidden=$('h
 (async()=>{D=read('naebu.loan');if(D&&valid(D))D=null;
   try{const r=await fetch('data/deals.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();if(!Array.isArray(j.deals)||!isD(j.asOf))throw 0;DEALS=j}catch(e){}
   AL=DEALS.deals.map(d=>({t:d[0]*12+d[1]-1+d[2]/31,f:d[3],v:d[4],k:d[5]||0,d}));DL=AL.filter(d=>!d.k);lows(); // 여섯째 칸이 있으면 다른 면적
-  if(D){D=clean(D);setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2','lr'])if(S[k]==s.RN)S[k]=RN}
-  begin();fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+  let c=0;if(D){D=clean(D);c=fill();if(c)store();setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2','lr'])if(S[k]==s.RN)S[k]=RN}
+  begin();if(c)note(`${c}달치 납입을 계산해 넣었습니다.`);fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 // 새 버전이 올라왔으면 스스로 새로 연다. 입력 중이거나 창이 열려 있으면 다음 기회로 미룬다.
-const VER=10;$('ver').textContent='앱 버전 '+VER;
+const VER=11;$('ver').textContent='앱 버전 '+VER;
 async function fresher(){try{const t=await(await fetch('./?t='+Date.now(),{cache:'no-store'})).text(),v=+(t.match(/app\.js\?v=(\d+)/)||[])[1];if(v>VER&&!document.querySelector('dialog[open]')&&!/INPUT/.test(document.activeElement?.tagName)&&read('naebu.up')!==v){keep('naebu.up',v);location.reload()}}catch(e){}}
 fresher();addEventListener('visibilitychange',()=>{if(!document.hidden)fresher()});
-addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){setup();list();run()}});
+addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){if(fill())store();setup();list();run()}});
 }
