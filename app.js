@@ -61,8 +61,13 @@ $('b0').textContent=w+' 손익';$('b1').textContent=sg(e)+'만원';$('b1').style
 $('p1h').textContent=`처음 ${S.S}년`;$('p2h').textContent=`그 뒤 (${S.S+1}년째부터)`;$('p2').classList.toggle('off',S.N<=S.S);
 const ng=S.N?((b/p0)**(1/S.N)-1)*100:0;$('need').innerHTML=S.N?row('본전을 지키는 데 필요한 집값 변화',(ng>0?'해마다 ':'해마다 ')+pc(ng),ng<0?`해마다 ${Math.abs(ng).toFixed(1)}%씩 내려도 ${S.N}년 뒤 본전입니다.`:`해마다 이만큼은 올라야 ${S.N}년 뒤 본전입니다.`)+row('예상 집값에서 남는 여유',sg(z.p-b)+'만원',`집값이 예상보다 ${Math.abs((b/z.p-1)*100).toFixed(1)}% ${b<z.p?'낮아도 본전':'높아야 본전'}`)+row('그때 남은 대출',n(z.b)+'만원',`지금 ${n(B0)}만원에서 원금 ${n(z.cp)}만원을 갚은 뒤`):'';
 main(z);years();heat(z);scen();tor();rateC();deal();
-const q=irr(S,z);$('ih').textContent=!q||q.r===null?'내 돈의 수익률':`${S.N?S.N+'년 뒤까지 보면 ':''}내 돈은 한 해 ${pc(q.r)}`;const qn=all()&&S.N?irr(S,sim(S,0)):null;$('inv').innerHTML=q?(qn&&qn.r!==null?row('지금 바로 판다면 내 돈 수익률','한 해 '+pc(qn.r)):'')+row('집에 들어간 내 돈',ok(q.put),S.N?w+'까지 넣은 원리금 포함':'지금까지 넣은 원리금 포함')+row('팔고 대출 갚으면 남는 돈',ok(q.end))+row(`같은 돈을 한 해 ${S.alt}%로 굴렸다면`,ok(q.alt),`집이 ${q.end>=q.alt?'':'덜 벌어 '}${n(Math.abs(q.end-q.alt))}만원 ${q.end>=q.alt?'더 많습니다':'적습니다'}. ${S.alt}%는 보장된 수익이 아닙니다.`):'<p class="sub">보는 시점을 1년 뒤 이상으로 옮겨 보세요.</p>';
-const g0=p0-S.buy*1e4,own=S.buy*1e4-BOR+R0;$('past').innerHTML=row('집값 상승',sg(g0)+'만원',`취득가 ${ok(S.buy*1e4)}에서 ${ok(p0)} 추정`)+row('실제로 낸 이자','−'+n(I0)+'만원',kym(H[0].ym)+'부터 '+kym(H.at(-1).ym)+'까지')+row('이자 빼고 남은 이익',sg(g0-I0)+'만원')+row('들어간 내 돈 대비',pc((g0-I0)/own*100,0),`처음 ${n(S.buy*1e4-BOR)}만원과 갚은 원금 ${n(R0)}만원 기준. 빚 없이 샀다면 ${pc(g0/(S.buy*1e4)*100,0)}입니다.`);
+const q=irr(S,z),when=S.N?S.N+'년 뒤에 팔면':'지금 팔면',man=v=>n(Math.abs(v))+'만원';
+$('ih').textContent=!q?'팔면 내 손에 얼마가 남을까':q.end>=0?`${when} 내 손에 ${ok(q.end)}이 남습니다`:`${when} 대출을 다 못 갚고 ${man(q.end)}이 모자랍니다`;
+$('invd').hidden=!q;$('inv').innerHTML=q?row('팔아서 대출 갚고 남는 돈',ok(q.end),z.b<1?'그때는 대출을 다 갚은 뒤입니다.':`집값 ${ok(z.p)}에서 남은 대출 ${ok(z.b)}을 갚은 뒤`)+row('그때까지 내가 넣은 돈',ok(q.put),all()?`처음 낸 ${n(S.buy*1e4-BOR)}만원과 그동안 은행에 낸 돈을 모두 더한 값`:'지금 이 집에 든 내 돈과 앞으로 은행에 낼 돈을 더한 값')+row(q.end>=q.put?'그래서 버는 돈':'그래서 잃는 돈',sg(q.end-q.put)+'만원'):'<p class="sub">보는 시점을 1년 뒤 이상으로 옮겨 보세요.</p>';
+const qn=all()&&S.N?irr(S,sim(S,0)):null;$('inv2').innerHTML=q?row(`같은 돈을 해마다 ${S.alt}%로 불렸다면`,ok(q.alt),`집보다 ${man(q.end-q.alt)} ${q.end>=q.alt?'적습니다':'많습니다'}. ${S.alt}%는 보장된 수익이 아닙니다.`)+(q.r===null?'':row('이 집은 해마다 몇 %짜리일까',pc(q.r),`내가 넣은 돈이 해마다 ${Math.abs(q.r).toFixed(1)}%씩 ${q.r<0?'줄어드는':'불어나는'} 셈입니다.`))+(qn&&qn.r!==null?row('지금 바로 판다면',pc(qn.r),`지금까지는 해마다 ${Math.abs(qn.r).toFixed(1)}%씩 ${qn.r<0?'줄어든':'불어난'} 셈입니다.`):''):'';
+const g0=p0-S.buy*1e4,own=S.buy*1e4-BOR+R0,g1=g0-I0;$('pasth').textContent=`지금까지 ${man(g1)} ${g1<0?'잃었습니다':'벌었습니다'}`;
+$('past').innerHTML=row(g0<0?'집값이 내린 돈':'집값이 오른 돈',sg(g0)+'만원',`${ok(S.buy*1e4)}에 사서 지금 ${ok(p0)}(추정)`)+row('그동안 낸 이자','−'+n(I0)+'만원',kym(H[0].ym)+'부터 '+kym(H.at(-1).ym)+'까지')+row('이자를 빼고 나면',sg(g1)+'만원');
+$('past2').innerHTML=row('내가 넣은 돈',n(own)+'만원',`처음 낸 ${n(S.buy*1e4-BOR)}만원과 지금까지 갚은 원금 ${n(R0)}만원`)+row('넣은 돈과 비교하면',pc(g1/own*100,0),`${n(own)}만원을 넣어 ${man(g1)}을 ${g1<0?'잃었습니다':'벌었습니다'}.`)+row('대출 없이 샀다면',pc(g0/(S.buy*1e4)*100,0),`${ok(S.buy*1e4)}을 모두 내 돈으로 내고 ${man(g0)}을 ${g0<0?'잃은':'번'} 셈입니다.`);
 extra();for(const k of['basis','hx','hy'])$(k).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==U[k]));
 keep('naebu.sim',{S,U,MY})}
 for(const k in FD)$('n_'+k).addEventListener('input',e=>{const f=FD[k],v=parseFloat(e.target.value);if(!isFinite(v)||v<f[2]||v>f[3])return;S[k]=k=='N'||k=='S'?Math.round(v):v;if(k=='p')U.pm=1;run('n_'+k)});
@@ -218,7 +223,7 @@ function begin(){$('empty').hidden=!!D;$('app').hidden=!D;$('basis').hidden=$('h
   if(D){D=clean(D);setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2'])if(S[k]==s.RN)S[k]=RN}
   begin();fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 // 새 버전이 올라왔으면 스스로 새로 연다. 입력 중이거나 창이 열려 있으면 다음 기회로 미룬다.
-const VER=8;$('ver').textContent='앱 버전 '+VER;
+const VER=9;$('ver').textContent='앱 버전 '+VER;
 async function fresher(){try{const t=await(await fetch('./?t='+Date.now(),{cache:'no-store'})).text(),v=+(t.match(/app\.js\?v=(\d+)/)||[])[1];if(v>VER&&!document.querySelector('dialog[open]')&&!/INPUT/.test(document.activeElement?.tagName)&&read('naebu.up')!==v){keep('naebu.up',v);location.reload()}}catch(e){}}
 fresher();addEventListener('visibilitychange',()=>{if(!document.hidden)fresher()});
 addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){setup();list();run()}});
