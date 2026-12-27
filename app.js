@@ -10,8 +10,12 @@ function sim(o,N){let b=B0,p=o.p*1e4,ci=0,cp=0;const P=[p],I=[0],F=[],Bl=[b];for
 const all=()=>U.basis=='all',start=o=>all()?o.buy*1e4+I0:o.p*1e4;
 const net=(o,N=o.N,z=sim(o,N))=>z.p*(1-o.sell/100)-start(o)-z.ci,be=(o,z)=>(start(o)+z.ci)/(1-o.sell/100);
 function irr(o,z){const f=all()?[-(o.buy*1e4-BOR),...HF.map(v=>-v),...z.F.map(v=>-v)]:[-(o.p*1e4-B0),...z.F.map(v=>-v)],end=z.p*(1-o.sell/100)-z.b;if(f.length<2)return null;const T=f.length-1,fv=q=>f.reduce((a,v,t)=>a+v*(1+q)**(T-t),0)+end;let lo=-.05,hi=.1;if(fv(lo)<0||fv(hi)>0)return{r:null,end,alt:-(fv((1+o.alt/100)**(1/12)-1)-end),put:-f.reduce((a,b)=>a+b,0)};for(let i=0;i<80;i++){const m=(lo+hi)/2;fv(m)>0?lo=m:hi=m}return{r:((1+lo)**12-1)*100,end,alt:-(fv((1+o.alt/100)**(1/12)-1)-end),put:-f.reduce((a,b)=>a+b,0)}}
-const FC=f=>f==1?.86:f<=3?.9:f<=5?.93:f<=9?.97:1,med=a=>{a=[...a].sort((x,y)=>x-y);const k=a.length>>1;return a.length%2?a[k]:(a[k-1]+a[k])/2};
-let DL=[];const est=t=>{for(const w of[3,6,9,12]){const a=DL.filter(d=>d.t<=t&&d.t>t-w);if(a.length>=3||w==12&&a.length)return med(a.map(d=>d.v/FC(d.f)))*FC(FL)}return null};
+// 집값 추정 = 내 면적 6층 이상의 최근 3개월 평균 × 최근 1년 5층 이하 비율. 비율은 모든 면적에서, 같은 면적의 앞뒤 3개월 6층 이상 평균과 견준다. update_deals.py와 같은 식이다.
+let DL=[],AL=[],LR=[];const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+function lows(){LR=[];for(const x of AL)if(x.f<=5){const h=AL.filter(y=>y.k==x.k&&y.f>5&&Math.abs(y.t-x.t)<=3);if(h.length>=3)LR.push({t:x.t,r:x.v/avg(h.map(y=>y.v))})}}
+const lowOf=t=>{for(const w of[12,24,36]){const a=LR.filter(d=>d.t<=t&&d.t>t-w);if(a.length>=3)return avg(a.map(d=>d.r))}return LR.length?avg(LR.map(d=>d.r)):null},
+  highOf=t=>{for(const w of[3,6,9,12]){const a=DL.filter(d=>d.f>5&&d.t<=t&&d.t>t-w);if(a.length>=3||w==12&&a.length)return avg(a.map(d=>d.v))}return null},
+  mine=(h,l)=>FL>5?h:l?h*l:null,est=t=>{const h=highOf(t);return h&&mine(h,lowOf(t))};
 const T=(x,y,s,a='start',c='')=>`<text x="${x}" y="${y}" text-anchor="${a}" ${c}>${s}</text>`,B='style="font-weight:700;fill:var(--ink)"',HT='style="font-weight:700;fill:var(--hot)"',halo='paint-order="stroke" stroke="var(--bg)" stroke-width="4"';
 const ticks=(lo,hi)=>{const s=[2500,5000,10000,20000,50000].find(v=>(hi-lo)/v<=6)||1e5,a=[];for(let v=Math.ceil(lo/s)*s;v<=hi;v+=s)a.push(v);return a};
 function main(z){const s=$('main'),w=s.clientWidth,h=400,l=50,r=10;if(!w)return;const N=S.N,pa=[],bb=[];let ci=0;
@@ -138,10 +142,10 @@ function week(){
   const h=DEALS.history||[],z=h.at(-1);$('fresh').textContent=fresh();
   const p=z&&[...h].reverse().find(q=>(new Date(z.asOf)-new Date(q.asOf))/864e5>=6);
   if(!p){$('wh').textContent='지난주와 비교';$('week').innerHTML='<p class="sub">비교할 지난 기록이 아직 없습니다. 자동 갱신이 한 주 더 쌓이면 집값 몫과 이자 몫으로 나눠 보여줍니다.</p>';return}
-  const r=v=>Math.round(v*FC(FL)/100)*100,a=r(p.base),b=r(z.base),dp=b-a,di=-H.filter(q=>q.d>p.asOf&&q.d<=z.asOf).reduce((s,q)=>s+q.it,0),t=dp+di,days=Math.round((new Date(z.asOf)-new Date(p.asOf))/864e5);
+  const r=q=>Math.round(mine(q.base,q.low)/100)*100,a=r(p),b=r(z),dp=b-a,di=-H.filter(q=>q.d>p.asOf&&q.d<=z.asOf).reduce((s,q)=>s+q.it,0),t=dp+di,days=Math.round((new Date(z.asOf)-new Date(p.asOf))/864e5);
   $('wh').textContent=`${days<=8?'지난주':kd(p.asOf)}보다 손익이 ${Math.round(t)?n(Math.abs(t))+'만원 '+(t>0?'좋아졌습니다':'나빠졌습니다'):'그대로입니다'}`;
   $('week').innerHTML=row('집값 몫',sg(dp)+'만원',`실거래 추정 ${ok(a)}에서 ${ok(b)}`)+row('이자 몫',sg(di)+'만원',di?'이 기간에 낸 이자':'이 기간에 낸 이자가 없습니다')+`<p class="sub" style="margin:8px 0 0">${kd(p.asOf)}과 ${kd(z.asOf)}의 지금 손익(처음부터 전부)을 비교했습니다.</p>`}
-function dealText(){$('dh').textContent=`실거래 ${DL.length}건`;const q=D&&DL.length&&est(tt(DEALS.asOf));$('ds').textContent='점 하나가 거래 한 건입니다.'+(q?` 내 층은 거래가 드물어, 최근 3개월 거래를 층별로 환산한 중간값에 내 층 할인율 ${Math.round((1-FC(FL))*100)}%를 적용해 ${ok(P0*1e4)}으로 추정했습니다.`:'');set('[data-asof]',DEALS.asOf?kd(DEALS.asOf):'');if(!D)$('fresh').textContent=fresh()}
+function dealText(){$('dh').textContent=`실거래 ${DL.length}건`;const q=D&&DL.length&&est(tt(DEALS.asOf));$('ds').textContent='점 하나가 거래 한 건입니다.'+(q?` 6층 이상의 최근 3개월 평균은 ${ok(highOf(tt(DEALS.asOf)))}입니다.`+(FL>5?` 이 값을 내 집값으로 봤습니다.`:` 최근 1년 동안 이 단지의 5층 이하는 6층 이상 평균의 ${(lowOf(tt(DEALS.asOf))*100).toFixed(1)}%에 팔렸습니다(다른 면적 포함). 둘을 곱해 ${ok(P0*1e4)}으로 추정했습니다.`):'');set('[data-asof]',DEALS.asOf?kd(DEALS.asOf):'');if(!D)$('fresh').textContent=fresh()}
 
 // ---- 납입 관리 ----
 let full=0,ed=null,hand=0;
@@ -204,11 +208,11 @@ let held=0;addEventListener('pointerdown',()=>held=1,true);for(const k of['point
 function begin(){$('empty').hidden=!!D;$('app').hidden=!D;$('basis').hidden=$('hint').hidden=!D;$('head').textContent='내 부동산';if(!D){$('show').hidden=true;$('say').textContent='대출을 끼고 산 집이 이자를 빼고도 이득인지 보는 앱입니다.';return}list();dealText();run()}
 (async()=>{D=read('naebu.loan');if(D&&valid(D))D=null;
   try{const r=await fetch('data/deals.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();if(!Array.isArray(j.deals)||!isD(j.asOf))throw 0;DEALS=j}catch(e){}
-  DL=DEALS.deals.map(d=>({t:d[0]*12+d[1]-1+d[2]/31,f:d[3],v:d[4],d}));
+  AL=DEALS.deals.map(d=>({t:d[0]*12+d[1]-1+d[2]/31,f:d[3],v:d[4],k:d[5]||0,d}));DL=AL.filter(d=>!d.k);lows(); // 여섯째 칸이 있으면 다른 면적
   if(D){D=clean(D);setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2'])if(S[k]==s.RN)S[k]=RN}
   begin();fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 // 새 버전이 올라왔으면 스스로 새로 연다. 입력 중이거나 창이 열려 있으면 다음 기회로 미룬다.
-const VER=5;$('ver').textContent='앱 버전 '+VER;
+const VER=6;$('ver').textContent='앱 버전 '+VER;
 async function fresher(){try{const t=await(await fetch('./?t='+Date.now(),{cache:'no-store'})).text(),v=+(t.match(/app\.js\?v=(\d+)/)||[])[1];if(v>VER&&!document.querySelector('dialog[open]')&&!/INPUT/.test(document.activeElement?.tagName)&&read('naebu.up')!==v){keep('naebu.up',v);location.reload()}}catch(e){}}
 fresher();addEventListener('visibilitychange',()=>{if(!document.hidden)fresher()});
 addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){setup();list();run()}});
