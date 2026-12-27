@@ -2,7 +2,8 @@
 const $=x=>document.getElementById(x),n=x=>Math.round(x).toLocaleString('ko-KR'),sg=x=>(Math.round(x)>0?'+':Math.round(x)<0?'−':'')+n(Math.abs(x)),ok=v=>(v/1e4).toFixed(2)+'억',pc=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%';
 let D=null,DEALS={asOf:'',deals:[],history:[]},H=[],HF=[],I0=0,R0=0,B0=0,RN=0,MX=0,NOW=0,LEFT=0,BOR=0,FL=2,P0=0,DEF={},S={},MY=[];const U={basis:'all',hx:'price',hy:'year',pm:0,show:0,lp:0};
 const FD={p:['지금 집값','억',4,7,.01],N:['몇 년 뒤를 볼까','년 뒤',0,15,1],S:['이 구간의 길이','년',1,10,1],g1:['집값 한 해 변화','%',-6,8,.1],r1:['대출금리','%',2,8,.01],g2:['집값 한 해 변화','%',-6,8,.1],r2:['대출금리','%',2,8,.01],x:['해마다 원금 추가 상환','만원',0,5000,100],buy:['취득가','억',1,9,.01],sell:['팔 때 드는 비용','%',0,3,.1],alt:['다른 투자 수익률(한 해)','%',0,15,.5]};
-const mk=(box,ks)=>$(box).innerHTML=ks.map(k=>{const f=FD[k];return`<div class="ctl"><label for="n_${k}">${f[0]}</label><span class="v"><input type="number" id="n_${k}" inputmode="decimal" min="${f[2]}" max="${f[3]}" step="any">${f[1]}</span><input type="range" id="s_${k}" aria-label="${f[0]} 막대" min="${f[2]}" max="${f[3]}" step="${f[4]}"></div>`}).join('');
+const GR={p:.1,N:1,S:1,g1:.5,r1:.25,g2:.5,r2:.25,x:500,buy:.1,sell:.5,alt:1}; // 막대가 걸리는 눈금 간격
+const mk=(box,ks)=>$(box).innerHTML=ks.map(k=>{const f=FD[k];return`<div class="ctl"><label for="n_${k}">${f[0]}</label><span class="v"><input type="number" id="n_${k}" inputmode="decimal" min="${f[2]}" max="${f[3]}" step="any">${f[1]}</span><div class="sl"><button type="button" class="nd" data-k="${k}" data-w="-1" aria-label="${f[0]} 한 칸 내리기">−</button><div><input type="range" id="s_${k}" aria-label="${f[0]} 막대" min="${f[2]}" max="${f[3]}" step="${f[4]}"><i class="tk" id="t_${k}" style="--n:${Math.round((f[3]-f[2])/GR[k])}"></i></div><button type="button" class="nd" data-k="${k}" data-w="1" aria-label="${f[0]} 한 칸 올리기">＋</button></div></div>`}).join('');
 mk('c0',['p','N']);mk('c1',['S','g1','r1']);mk('c2',['g2','r2']);mk('c3',['x']);mk('c4',['buy','sell','alt']);
 function sim(o,N){let b=B0,p=o.p*1e4,ci=0,cp=0;const P=[p],I=[0],F=[],Bl=[b];for(let m=1;m<=N*12;m++){const one=m<=o.S*12,r=(one?o.r1:o.r2)/1200,k=LEFT-m+1,pay=b<=0?0:r?b*r/(1-(1+r)**-k):b/k,it=b*r;let pr=Math.min(b,pay-it);b-=pr;if(m%12==0){const e=Math.min(b,o.x);b-=e;pr+=e}ci+=it;cp+=pr;p*=(1+(one?o.g1:o.g2)/100)**(1/12);P.push(p);I.push(ci);F.push(it+pr);Bl.push(b)}return{P,I,F,p,ci,cp,b,Bl}}
 const all=()=>U.basis=='all',start=o=>all()?o.buy*1e4+I0:o.p*1e4;
@@ -56,7 +57,18 @@ const q=irr(S,z);$('ih').textContent=!q||q.r===null?'내 돈의 수익률':`${S.
 const g0=p0-S.buy*1e4,own=S.buy*1e4-BOR+R0;$('past').innerHTML=row('집값 상승',sg(g0)+'만원',`취득가 ${ok(S.buy*1e4)}에서 ${ok(p0)} 추정`)+row('실제로 낸 이자','−'+n(I0)+'만원',kym(H[0].ym)+'부터 '+kym(H.at(-1).ym)+'까지')+row('이자 빼고 남은 이익',sg(g0-I0)+'만원')+row('들어간 내 돈 대비',pc((g0-I0)/own*100,0),`처음 ${n(S.buy*1e4-BOR)}만원과 갚은 원금 ${n(R0)}만원 기준. 빚 없이 샀다면 ${pc(g0/(S.buy*1e4)*100,0)}입니다.`);
 extra();for(const k of['basis','hx','hy'])$(k).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==U[k]));
 keep('naebu.sim',{S,U,MY})}
-for(const k in FD)for(const c of['n_','s_'])$(c+k).addEventListener(c=='n_'?'input':'input',e=>{const f=FD[k],v=parseFloat(e.target.value);if(!isFinite(v)||v<f[2]||v>f[3])return;S[k]=k=='N'||k=='S'?Math.round(v):v;if(k=='p')U.pm=1;run(c+k)});
+for(const k in FD)$('n_'+k).addEventListener('input',e=>{const f=FD[k],v=parseFloat(e.target.value);if(!isFinite(v)||v<f[2]||v>f[3])return;S[k]=k=='N'||k=='S'?Math.round(v):v;if(k=='p')U.pm=1;run('n_'+k)});
+// 막대와 －/＋: 눈금과 내 기본값(추정 집값, 지금 금리, 취득가)에만 걸린다. 미는 동안에는 숫자만 바뀌고 손을 떼면 계산한다.
+const stops=k=>{const f=FD[k],g=GR[k],a=[];for(let i=Math.ceil(f[2]/g-1e-9);i*g<=f[3]+1e-9;i++)a.push(+(i*g).toFixed(2));const h={p:P0,r1:RN,r2:RN,buy:D?.home.buy}[k];if(h>=f[2]&&h<=f[3]&&!a.includes(h))a.push(h);return a.sort((x,y)=>x-y)};
+const put=(k,v)=>{S[k]=v;if(k=='p')U.pm=+(v!==P0);run()};
+let off=0;for(const k in FD){const s=$('s_'+k),m=$('n_'+k);let last=null;const back=()=>{s.value=S[k];m.value=+(+S[k]).toFixed(2);last=null};
+  s.addEventListener('pointerdown',()=>{off=0;last=S[k]});
+  s.addEventListener('input',()=>{if(off)return back();const a=stops(k),v=a[near(a,+s.value)];s.value=v;m.value=v;if(v!==last){last=v;try{navigator.vibrate?.(8)}catch(e){}}});
+  s.addEventListener('pointercancel',()=>{off=1;back()}); // 화면을 넘기다 막대를 스친 것은 무시한다
+  s.addEventListener('change',()=>{const v=last;setTimeout(()=>{if(off||v===null)return back();if(v!==S[k])put(k,v);last=null},30)});
+  s.addEventListener('keydown',e=>{const w={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(w){e.preventDefault();nudge(k,w)}})}
+function nudge(k,w){const a=stops(k),v=w>0?a.find(x=>x>S[k]+1e-6):a.findLast(x=>x<S[k]-1e-6);if(v!==undefined){put(k,v);try{navigator.vibrate?.(8)}catch(e){}}}
+document.querySelectorAll('.nd').forEach(b=>b.onclick=()=>nudge(b.dataset.k,+b.dataset.w));
 for(const k in FD)$('n_'+k).addEventListener('change',e=>{const f=FD[k],v=parseFloat(e.target.value);const q=isFinite(v)?Math.min(f[3],Math.max(f[2],k=='N'||k=='S'?Math.round(v):v)):S[k];if(q===S[k])e.target.value=+(+q).toFixed(2);else{S[k]=q;if(k=='p')U.pm=1;later()}});
 for(const k of['basis','hx','hy'])$(k).onclick=e=>{const b=e.target.closest('[data-v]');if(b){U[k]=b.dataset.v;run()}};
 $('heat').onclick=e=>{const d=e.target.dataset;if(d.x===undefined)return;const y=+d.y,x=+d.x;if(U.hy=='year')S.N=y;else if(!S.N)S.N=1;if(U.hy=='rate')S.r1=S.r2=y;if(U.hy=='extra')S.x=y;const g=U.hx=='g'?x:((x/S.p)**(1/S.N)-1)*100;S.g1=S.g2=g;run()};
@@ -92,7 +104,7 @@ function setup(){
   const q=DL.length&&est(tt(DEALS.asOf));const lp=U.lp||read('naebu.sim')?.U?.lp;P0=q?Math.round(q/100)/100:num(lp,.1,1000)?lp:D.home.buy;const saved=q?P0:lp||0;
   DEF={p:P0,N:5,S:2,g1:0,r1:RN,g2:2,r2:RN,x:0,buy:D.home.buy,sell:0,alt:8};
   FD.p[3]=Math.max(7,Math.ceil(P0+1));FD.p[2]=Math.min(4,Math.max(.5,Math.floor(P0-1)));FD.buy[2]=Math.max(.1,D.home.buy-1);FD.buy[3]=D.home.buy+2;
-  for(const k of['p','buy'])for(const c of['n_','s_']){$(c+k).min=FD[k][2];$(c+k).max=FD[k][3]}
+  for(const k of['p','buy'])for(const c of['n_','s_']){$(c+k).min=FD[k][2];$(c+k).max=FD[k][3];$('t_'+k).style.setProperty('--n',Math.round((FD[k][3]-FD[k][2])/GR[k]))}
   if(S.N===undefined)S={...DEF};if(!U.pm)S.p=P0;U.lp=saved;
   if(old&&old!=RN)for(const k of['r1','r2'])if(S[k]==old)S[k]=RN;
   if(oldBuy&&S.buy==oldBuy)S.buy=DEF.buy}
