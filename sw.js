@@ -1,6 +1,6 @@
 // 인터넷이 되면 새 화면을, 안 되면 저장해 둔 화면을 보여준다. 대출 자료는 여기에 들어오지 않는다.
-const NAME = 'naebu-4', FONT = 'naebu-font';
-const SHELL = ['./', 'app.js?v=4', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'data/deals.json'];
+const NAME = 'naebu-5', FONT = 'naebu-font';
+const SHELL = ['./', 'app.js?v=5', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'data/deals.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(NAME).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(k => Promise.all(k.filter(n => n.startsWith('naebu-') && n !== NAME && n !== FONT).map(n => caches.delete(n))))
@@ -16,7 +16,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  if (u.searchParams.has('t')) return;
+  e.respondWith(fetch(u.origin + u.pathname + u.search, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(NAME).then(c => c.put(e.request, copy))); }
     return r;
   }).catch(() => caches.open(NAME).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || Response.error())));

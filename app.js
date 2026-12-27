@@ -2,8 +2,9 @@
 const $=x=>document.getElementById(x),n=x=>Math.round(x).toLocaleString('ko-KR'),sg=x=>(Math.round(x)>0?'+':Math.round(x)<0?'−':'')+n(Math.abs(x)),ok=v=>(v/1e4).toFixed(2)+'억',pc=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%';
 let D=null,DEALS={asOf:'',deals:[],history:[]},H=[],HF=[],I0=0,R0=0,B0=0,RN=0,MX=0,NOW=0,LEFT=0,BOR=0,FL=2,P0=0,DEF={},S={},MY=[];const U={basis:'all',hx:'price',hy:'year',pm:0,show:0,lp:0};
 const FD={p:['지금 집값','억',4,7,.01],N:['몇 년 뒤를 볼까','년 뒤',0,15,1],S:['이 구간의 길이','년',1,10,1],g1:['집값 한 해 변화','%',-6,8,.1],r1:['대출금리','%',2,8,.01],g2:['집값 한 해 변화','%',-6,8,.1],r2:['대출금리','%',2,8,.01],x:['해마다 원금 추가 상환','만원',0,5000,100],buy:['취득가','억',1,9,.01],sell:['팔 때 드는 비용','%',0,3,.1],alt:['다른 투자 수익률(한 해)','%',0,15,.5]};
-const GR={p:.1,N:1,S:1,g1:.5,r1:.25,g2:.5,r2:.25,x:500,buy:.1,sell:.5,alt:1}; // 막대가 걸리는 눈금 간격
-const mk=(box,ks)=>$(box).innerHTML=ks.map(k=>{const f=FD[k];return`<div class="ctl"><label for="n_${k}">${f[0]}</label><span class="v"><input type="number" id="n_${k}" inputmode="decimal" min="${f[2]}" max="${f[3]}" step="any">${f[1]}</span><div class="sl"><button type="button" class="nd" data-k="${k}" data-w="-1" aria-label="${f[0]} 한 칸 내리기">−</button><div><input type="range" id="s_${k}" aria-label="${f[0]} 막대" min="${f[2]}" max="${f[3]}" step="${f[4]}"><i class="tk" id="t_${k}" style="--n:${Math.round((f[3]-f[2])/GR[k])}"></i></div><button type="button" class="nd" data-k="${k}" data-w="1" aria-label="${f[0]} 한 칸 올리기">＋</button></div></div>`}).join('');
+// 막대 눈금 한 칸, －/＋ 한 번, 숫자를 적는 간격
+const GR={p:[.25,.05,1],N:[1,1,3],S:[1,1,3],g1:[1,.5,2],r1:[.5,.1,1],g2:[1,.5,2],r2:[.5,.1,1],x:[500,100,1000],buy:[.25,.05,1],sell:[.5,.1,1],alt:[1,.5,5]};
+const mk=(box,ks)=>$(box).innerHTML=ks.map(k=>{const f=FD[k];return`<div class="ctl"><label for="n_${k}">${f[0]}</label><span class="v"><input type="number" id="n_${k}" inputmode="decimal" min="${f[2]}" max="${f[3]}" step="any">${f[1]}</span><div class="sl"><button type="button" class="nd" data-k="${k}" data-w="-1" aria-label="${f[0]} 한 칸 내리기">−</button><div class="tr" id="z_${k}"><input type="range" id="s_${k}" aria-label="${f[0]} 막대" min="${f[2]}" max="${f[3]}" step="${f[4]}"><div class="tk" id="t_${k}" aria-hidden="true"></div></div><button type="button" class="nd" data-k="${k}" data-w="1" aria-label="${f[0]} 한 칸 올리기">＋</button></div><p class="lg" id="l_${k}"></p></div>`}).join('');
 mk('c0',['p','N']);mk('c1',['S','g1','r1']);mk('c2',['g2','r2']);mk('c3',['x']);mk('c4',['buy','sell','alt']);
 function sim(o,N){let b=B0,p=o.p*1e4,ci=0,cp=0;const P=[p],I=[0],F=[],Bl=[b];for(let m=1;m<=N*12;m++){const one=m<=o.S*12,r=(one?o.r1:o.r2)/1200,k=LEFT-m+1,pay=b<=0?0:r?b*r/(1-(1+r)**-k):b/k,it=b*r;let pr=Math.min(b,pay-it);b-=pr;if(m%12==0){const e=Math.min(b,o.x);b-=e;pr+=e}ci+=it;cp+=pr;p*=(1+(one?o.g1:o.g2)/100)**(1/12);P.push(p);I.push(ci);F.push(it+pr);Bl.push(b)}return{P,I,F,p,ci,cp,b,Bl}}
 const all=()=>U.basis=='all',start=o=>all()?o.buy*1e4+I0:o.p*1e4;
@@ -46,7 +47,7 @@ s.innerHTML=A.map((d,k)=>{const Hh=d[1]/mx*(h-64),Xx=k*b+b/2,L=k==A.length-1;ret
 function deal(){const s=$('deal'),w=s.clientWidth,h=340,l=48,r=8;if(!w||!DL.length)return;const v=DL.map(d=>d.v),p=S.p*1e4,lo=Math.min(...v,p)-1500,hi=Math.max(...v,p)+1500,x0=DL[0].t-.5,x1=NOW+.5,x=t=>l+(t-x0)/(x1-x0)*(w-l-r),y=q=>h-28-(q-lo)/(hi-lo)*(h-40);let yr='';for(let q=Math.ceil(x0/12);q*12<=x1;q++)yr+=T(x(q*12),h-8,q,'middle');
 s.innerHTML=ticks(lo,hi).map(q=>`<line x1="${l}" x2="${w-r}" y1="${y(q)}" y2="${y(q)}" stroke="var(--line)"/>`+T(l-7,y(q)+4,(q/1e4).toFixed(1)+'억','end')).join('')+yr+`<line x1="${l}" x2="${w-r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--hot)" stroke-width="2" stroke-dasharray="6 5"/>`+T(l+5,y(p)-8,'내 집 '+ok(p),'start',HT)+DL.map(d=>`<circle cx="${x(d.t)}" cy="${y(d.v)}" r="5.5" fill="var(--${d.f<=5?'b':d.f<=9?'c':'a'})" stroke="var(--soft)" stroke-width="1.5"/><circle cx="${x(d.t)}" cy="${y(d.v)}" r="11" fill="transparent" data-t="${d.d[0]}년 ${d.d[1]}월 ${d.d[2]}일, ${d.f}층, ${n(d.v)}만원"/>`).join('')}
 function run(skip){const z=sim(S,S.N),e=net(S,S.N,z),b=be(S,z),p0=S.p*1e4,w=S.N?S.N+'년 뒤':'지금 팔면',win=e>=0;
-for(const k in DEF){if(skip!='n_'+k)$('n_'+k).value=+(+S[k]).toFixed(2);if(skip!='s_'+k)$('s_'+k).value=S[k]}
+for(const k in DEF){if(skip!='n_'+k)$('n_'+k).value=+(+S[k]).toFixed(2);show(k,S[k])}
 $('head').textContent=!S.N&&!all()?'몇 년 뒤를 볼지 정해 주세요':`${w} ${n(Math.abs(e))}만원 ${win?'이득':'손해'}`;
 $('say').textContent=S.N?`집값이 ${ok(p0)}에서 ${ok(z.p)}이 되고, 그동안 이자를 ${n(z.ci)}만원 더 냅니다. ${ok(b)}보다 비싸게 팔 수 있으면 이득입니다.`:all()?`취득한 뒤 집값은 ${sg(p0-S.buy*1e4)}만원, 실제로 낸 이자는 ${n(I0)}만원입니다.`:'보는 시점을 1년 뒤 이상으로 옮기면 앞으로의 손익이 나옵니다.';
 $('b0').textContent=w+' 손익';$('b1').textContent=sg(e)+'만원';$('b1').style.color=`var(--${win?'a':'neg'})`;$('b2').textContent=ok(b);$('b3').textContent=ok(z.p);
@@ -58,16 +59,26 @@ const g0=p0-S.buy*1e4,own=S.buy*1e4-BOR+R0;$('past').innerHTML=row('집값 상�
 extra();for(const k of['basis','hx','hy'])$(k).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==U[k]));
 keep('naebu.sim',{S,U,MY})}
 for(const k in FD)$('n_'+k).addEventListener('input',e=>{const f=FD[k],v=parseFloat(e.target.value);if(!isFinite(v)||v<f[2]||v>f[3])return;S[k]=k=='N'||k=='S'?Math.round(v):v;if(k=='p')U.pm=1;run('n_'+k)});
-// 막대와 －/＋: 눈금과 내 기본값(추정 집값, 지금 금리, 취득가)에만 걸린다. 미는 동안에는 숫자만 바뀌고 손을 떼면 계산한다.
-const stops=k=>{const f=FD[k],g=GR[k],a=[];for(let i=Math.ceil(f[2]/g-1e-9);i*g<=f[3]+1e-9;i++)a.push(+(i*g).toFixed(2));const h={p:P0,r1:RN,r2:RN,buy:D?.home.buy}[k];if(h>=f[2]&&h<=f[3]&&!a.includes(h))a.push(h);return a.sort((x,y)=>x-y)};
-const put=(k,v)=>{S[k]=v;if(k=='p')U.pm=+(v!==P0);run()};
-let off=0;for(const k in FD){const s=$('s_'+k),m=$('n_'+k);let last=null;const back=()=>{s.value=S[k];m.value=+(+S[k]).toFixed(2);last=null};
-  s.addEventListener('pointerdown',()=>{off=0;last=S[k]});
-  s.addEventListener('input',()=>{if(off)return back();const a=stops(k),v=a[near(a,+s.value)];s.value=v;m.value=v;if(v!==last){last=v;try{navigator.vibrate?.(8)}catch(e){}}});
-  s.addEventListener('pointercancel',()=>{off=1;back()}); // 화면을 넘기다 막대를 스친 것은 무시한다
-  s.addEventListener('change',()=>{const v=last;setTimeout(()=>{if(off||v===null)return back();if(v!==S[k])put(k,v);last=null},30)});
-  s.addEventListener('keydown',e=>{const w={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(w){e.preventDefault();nudge(k,w)}})}
-function nudge(k,w){const a=stops(k),v=w>0?a.find(x=>x>S[k]+1e-6):a.findLast(x=>x<S[k]-1e-6);if(v!==undefined){put(k,v);try{navigator.vibrate?.(8)}catch(e){}}}
+// 막대: 톡 누르거나 스치면 안 움직이고, 옆으로 밀 때만 한 눈금씩 걸리며 넘어간다. 손을 떼면 계산한다.
+const home=k=>({p:P0,r1:RN,r2:RN,buy:D?.home.buy})[k],at=(k,v)=>(v-FD[k][2])/(FD[k][3]-FD[k][2]);
+function show(k,v){const s=$('s_'+k);s.value=v;s.style.setProperty('--f',Math.min(1,Math.max(0,at(k,v))))}
+const grid=(k,g)=>{const f=FD[k],a=[];for(let i=Math.ceil(f[2]/g-1e-9);i*g<=f[3]+1e-9;i++)a.push(+(i*g).toFixed(2));return a};
+function ruler(k){const f=FD[k],[g,b,l]=GR[k],h=home(k),u=f[1].replace(' 뒤',''),px=v=>`left:calc(13px + (100% - 26px)*${at(k,v).toFixed(4)})`,big=v=>Math.abs((k=='S'?v-1:v)/l-Math.round((k=='S'?v-1:v)/l))<1e-6;
+  $('t_'+k).innerHTML=grid(k,g).map(v=>`<i class="${big(v)?'b':''}" style="${px(v)}"></i>`+(big(v)?`<em style="${px(v)}">${v.toLocaleString('ko-KR').replace('-','−')}</em>`:'')).join('')+(h>=f[2]&&h<=f[3]?`<i class="h" style="${px(h)}"></i>`:'');
+  $('l_'+k).innerHTML=`눈금 한 칸 ${n2(g)}${u}, －＋ 한 번 ${n2(b)}${u}`+(h?`<span><i></i>${k=='p'?'실거래 추정':k=='buy'?'내 취득가':'지금 금리'} ${h}${u}</span>`:'')}
+const n2=v=>v.toLocaleString('ko-KR',{maximumFractionDigits:2});
+const put=(k,v)=>{S[k]=v;if(k=='p')U.pm=+(v!==P0);run()},buzz=()=>{try{navigator.vibrate?.(15)}catch(e){}};
+for(const k in FD){const z=$('z_'+k),m=$('n_'+k);let g=null;const face=v=>{show(k,v);m.value=+(+v).toFixed(2)};
+  z.addEventListener('pointerdown',e=>{g=e.isPrimary?{x:e.clientX,o:S[k],v:S[k],on:0}:null});
+  z.addEventListener('pointermove',e=>{if(!g)return;if(!g.on){if(Math.abs(e.clientX-g.x)<12)return;g.on=1;g.x=e.clientX;z.setPointerCapture(e.pointerId);z.classList.add('on')}
+    const f=FD[k],raw=g.o+(e.clientX-g.x)/(z.clientWidth-26)*(f[3]-f[2]),a=grid(k,GR[k][0]);let v=g.v,q;
+    while((q=a.find(x=>x>v+1e-6))!==undefined&&raw>v+(q-v)*.7)v=q; // 다음 눈금까지 70% 넘게 밀어야 넘어간다
+    while((q=a.filter(x=>x<v-1e-6).pop())!==undefined&&raw<v-(v-q)*.7)v=q;
+    if(v!==g.v){g.v=v;face(v);buzz()}});
+  const end=ok=>{if(!g)return;const v=g.v,on=g.on;g=null;z.classList.remove('on');if(ok&&on&&v!==S[k])put(k,v);else if(on)face(S[k])};
+  z.addEventListener('pointerup',()=>end(1));z.addEventListener('pointercancel',()=>end(0));
+  $('s_'+k).addEventListener('keydown',e=>{const w={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(w)nudge(k,w);if(e.key!='Tab')e.preventDefault()})}
+function nudge(k,w){const h=home(k),a=grid(k,GR[k][1]);if(h>=FD[k][2]&&h<=FD[k][3]&&!a.includes(h)){a.push(h);a.sort((x,y)=>x-y)}const v=w>0?a.find(x=>x>S[k]+1e-6):a.filter(x=>x<S[k]-1e-6).pop();if(v!==undefined){put(k,v);buzz()}}
 document.querySelectorAll('.nd').forEach(b=>b.onclick=()=>nudge(b.dataset.k,+b.dataset.w));
 for(const k in FD)$('n_'+k).addEventListener('change',e=>{const f=FD[k],v=parseFloat(e.target.value);const q=isFinite(v)?Math.min(f[3],Math.max(f[2],k=='N'||k=='S'?Math.round(v):v)):S[k];if(q===S[k])e.target.value=+(+q).toFixed(2);else{S[k]=q;if(k=='p')U.pm=1;later()}});
 for(const k of['basis','hx','hy'])$(k).onclick=e=>{const b=e.target.closest('[data-v]');if(b){U[k]=b.dataset.v;run()}};
@@ -104,7 +115,7 @@ function setup(){
   const q=DL.length&&est(tt(DEALS.asOf));const lp=U.lp||read('naebu.sim')?.U?.lp;P0=q?Math.round(q/100)/100:num(lp,.1,1000)?lp:D.home.buy;const saved=q?P0:lp||0;
   DEF={p:P0,N:5,S:2,g1:0,r1:RN,g2:2,r2:RN,x:0,buy:D.home.buy,sell:0,alt:8};
   FD.p[3]=Math.max(7,Math.ceil(P0+1));FD.p[2]=Math.min(4,Math.max(.5,Math.floor(P0-1)));FD.buy[2]=Math.max(.1,D.home.buy-1);FD.buy[3]=D.home.buy+2;
-  for(const k of['p','buy'])for(const c of['n_','s_']){$(c+k).min=FD[k][2];$(c+k).max=FD[k][3];$('t_'+k).style.setProperty('--n',Math.round((FD[k][3]-FD[k][2])/GR[k]))}
+  for(const k of['p','buy'])for(const c of['n_','s_']){$(c+k).min=FD[k][2];$(c+k).max=FD[k][3];}for(const k in FD)ruler(k)
   if(S.N===undefined)S={...DEF};if(!U.pm)S.p=P0;U.lp=saved;
   if(old&&old!=RN)for(const k of['r1','r2'])if(S[k]==old)S[k]=RN;
   if(oldBuy&&S.buy==oldBuy)S.buy=DEF.buy}
@@ -196,5 +207,9 @@ function begin(){$('empty').hidden=!!D;$('app').hidden=!D;$('basis').hidden=$('h
   DL=DEALS.deals.map(d=>({t:d[0]*12+d[1]-1+d[2]/31,f:d[3],v:d[4],d}));
   if(D){D=clean(D);setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2'])if(S[k]==s.RN)S[k]=RN}
   begin();fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+// 새 버전이 올라왔으면 스스로 새로 연다. 입력 중이거나 창이 열려 있으면 다음 기회로 미룬다.
+const VER=5;$('ver').textContent='앱 버전 '+VER;
+async function fresher(){try{const t=await(await fetch('./?t='+Date.now(),{cache:'no-store'})).text(),v=+(t.match(/app\.js\?v=(\d+)/)||[])[1];if(v>VER&&!document.querySelector('dialog[open]')&&!/INPUT/.test(document.activeElement?.tagName)&&read('naebu.up')!==v){keep('naebu.up',v);location.reload()}}catch(e){}}
+fresher();addEventListener('visibilitychange',()=>{if(!document.hidden)fresher()});
 addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){setup();list();run()}});
 }
