@@ -157,11 +157,16 @@ async function take(o){const w=valid(o);if(w)return note(w);if(D&&JSON.stringify
   if(D&&!await ask('지금 폰에 있는 자료를 바꿀까요?',`불러올 파일에는 납입 ${o.pays.length}건, 추가 상환 ${(o.extras||[]).length}건이 있습니다. 지금 자료(납입 ${D.pays.length}건)는 사라집니다.`))return;
   const cur={S,U:{...U},MY};D=clean(o);store();S={};setup();takeSim(o.sim||(cur.S.N!==undefined?{...cur,S:{...cur.S,buy:D.home.buy,r1:RN,r2:RN}}:null));begin();note('불러왔습니다. 이 폰에만 저장됩니다.');navigator.storage?.persist?.()}
 // 내 전용 QR: 주소의 # 뒤는 서버로 보내지지 않는다. 읽자마자 주소에서 지운다.
-async function fromQR(){const h=location.hash;if(!h.startsWith('#d='))return;history.replaceState(null,'',location.pathname);let o;
-  try{const b=Uint8Array.from(atob(h.slice(3).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),a=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()),d=x=>String(x).replace(/(....)(..)(..)/,'$1-$2-$3');
-    // 회차마다 앞 회차와 다른 만큼만 담겨 있다: [일+100×건너뛴 달, 금리 차이, 납입액 차이, 이자의 계산값과 차이]
-    let m=a[5],r=0,t=0,q=a[3];const pays=a[6].map(p=>{m+=1+Math.floor(p[0]/100);r+=p[1];t+=p[2];const it=Math.floor((2*q*r+120000)/240000)+p[3],pr=t-it;q-=pr;return{d:Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')+'-'+String(p[0]%100).padStart(2,'0'),rate:r/100,pr,it}});
-    o={type:'my-home',home:{name:a[0],floor:a[1],buy:a[2]},loan:{amount:a[3],months:a[4]},pays,extras:a[7].map(e=>({d:d(e[0]),pr:e[1]}))}}catch(e){return note('QR을 읽지 못했습니다. 다시 찍어 주세요.')}
+const say=m=>{if(D)note(m);else{$('qmsg').textContent=m;$('qmsg').hidden=false}};
+async function fromQR(){const h=location.hash,q=location.search.startsWith('?q');if(!h.startsWith('#d=')){if(q){history.replaceState(null,'',location.pathname);if(!D)say('QR의 대출 내용이 빠진 채 열렸습니다. 폰 기본 카메라로 다시 찍어 주세요.')}return}
+  history.replaceState(null,'',location.pathname);let o;
+  try{const b=Uint8Array.from(atob(h.slice(3).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));let i=0;
+    const g=()=>{let v=0,k=1,x;do{if(i>=b.length)throw 0;x=b[i++];v+=(x&127)*k;k*=128}while(x>127);return v%2?-(v+1)/2:v/2},d=x=>String(x).replace(/(....)(..)(..)/,'$1-$2-$3');
+    if(g()!=1)throw 0;const floor=g(),buy=g()/1e4,amount=g(),months=g();let m=g(),r=0,t=0,q=amount,n=g();const pays=[],extras=[];
+    // 회차마다 앞 회차와 다른 만큼만 담겨 있다: 일+100×건너뛴 달, 금리 차이, 납입액 차이, 이자의 계산값과 차이
+    while(n--){const a=g();m+=1+Math.floor(a/100);r+=g();t+=g();const it=Math.floor((2*q*r+120000)/240000)+g(),pr=t-it;q-=pr;pays.push({d:Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')+'-'+String(a%100).padStart(2,'0'),rate:r/100,pr,it})}
+    n=g();while(n--)extras.push({d:d(g()),pr:g()});
+    o={type:'my-home',home:{name:new TextDecoder().decode(b.slice(i)),floor,buy},loan:{amount,months},pays,extras}}catch(e){return say('QR을 읽지 못했습니다. 다시 찍어 주세요.')}
   await take(o)}
 addEventListener('hashchange',fromQR);
 $('show').onclick=()=>{U.show=U.show?0:1;run()};$('auto').onclick=()=>{U.pm=0;S.p=P0;run()};
