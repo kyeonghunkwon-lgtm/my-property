@@ -1,0 +1,174 @@
+{
+const $=x=>document.getElementById(x),n=x=>Math.round(x).toLocaleString('ko-KR'),sg=x=>(Math.round(x)>0?'+':Math.round(x)<0?'−':'')+n(Math.abs(x)),ok=v=>(v/1e4).toFixed(2)+'억',pc=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%';
+let D=null,DEALS={asOf:'',deals:[],history:[]},H=[],HF=[],I0=0,R0=0,B0=0,RN=0,MX=0,NOW=0,LEFT=0,BOR=0,FL=2,P0=0,DEF={},S={},MY=[];const U={basis:'all',hx:'price',hy:'year',pm:0,show:0,lp:0};
+const FD={p:['지금 집값','억',4,7,.01],N:['몇 년 뒤를 볼까','년 뒤',0,15,1],S:['이 구간의 길이','년',1,10,1],g1:['집값 한 해 변화','%',-6,8,.1],r1:['대출금리','%',2,8,.01],g2:['집값 한 해 변화','%',-6,8,.1],r2:['대출금리','%',2,8,.01],x:['해마다 원금 추가 상환','만원',0,5000,100],buy:['취득가','억',1,9,.01],sell:['팔 때 드는 비용','%',0,3,.1],alt:['다른 투자 수익률(한 해)','%',0,15,.5]};
+const mk=(box,ks)=>$(box).innerHTML=ks.map(k=>{const f=FD[k];return`<div class="ctl"><label for="n_${k}">${f[0]}</label><span class="v"><input type="number" id="n_${k}" inputmode="decimal" min="${f[2]}" max="${f[3]}" step="any">${f[1]}</span><input type="range" id="s_${k}" aria-label="${f[0]} 막대" min="${f[2]}" max="${f[3]}" step="${f[4]}"></div>`}).join('');
+mk('c0',['p','N']);mk('c1',['S','g1','r1']);mk('c2',['g2','r2']);mk('c3',['x']);mk('c4',['buy','sell','alt']);
+function sim(o,N){let b=B0,p=o.p*1e4,ci=0,cp=0;const P=[p],I=[0],F=[],Bl=[b];for(let m=1;m<=N*12;m++){const one=m<=o.S*12,r=(one?o.r1:o.r2)/1200,k=LEFT-m+1,pay=b<=0?0:r?b*r/(1-(1+r)**-k):b/k,it=b*r;let pr=Math.min(b,pay-it);b-=pr;if(m%12==0){const e=Math.min(b,o.x);b-=e;pr+=e}ci+=it;cp+=pr;p*=(1+(one?o.g1:o.g2)/100)**(1/12);P.push(p);I.push(ci);F.push(it+pr);Bl.push(b)}return{P,I,F,p,ci,cp,b,Bl}}
+const all=()=>U.basis=='all',start=o=>all()?o.buy*1e4+I0:o.p*1e4;
+const net=(o,N=o.N,z=sim(o,N))=>z.p*(1-o.sell/100)-start(o)-z.ci,be=(o,z)=>(start(o)+z.ci)/(1-o.sell/100);
+function irr(o,z){const f=all()?[-(o.buy*1e4-BOR),...HF.map(v=>-v),...z.F.map(v=>-v)]:[-(o.p*1e4-B0),...z.F.map(v=>-v)],end=z.p*(1-o.sell/100)-z.b;if(f.length<2)return null;const T=f.length-1,fv=q=>f.reduce((a,v,t)=>a+v*(1+q)**(T-t),0)+end;let lo=-.05,hi=.1;if(fv(lo)<0||fv(hi)>0)return{r:null,end,alt:-(fv((1+o.alt/100)**(1/12)-1)-end),put:-f.reduce((a,b)=>a+b,0)};for(let i=0;i<80;i++){const m=(lo+hi)/2;fv(m)>0?lo=m:hi=m}return{r:((1+lo)**12-1)*100,end,alt:-(fv((1+o.alt/100)**(1/12)-1)-end),put:-f.reduce((a,b)=>a+b,0)}}
+const FC=f=>f==1?.86:f<=3?.9:f<=5?.93:f<=9?.97:1,med=a=>{a=[...a].sort((x,y)=>x-y);const k=a.length>>1;return a.length%2?a[k]:(a[k-1]+a[k])/2};
+let DL=[];const est=t=>{for(const w of[3,6,9,12]){const a=DL.filter(d=>d.t<=t&&d.t>t-w);if(a.length>=3||w==12&&a.length)return med(a.map(d=>d.v/FC(d.f)))*FC(FL)}return null};
+const T=(x,y,s,a='start',c='')=>`<text x="${x}" y="${y}" text-anchor="${a}" ${c}>${s}</text>`,B='style="font-weight:700;fill:var(--ink)"',HT='style="font-weight:700;fill:var(--hot)"',halo='paint-order="stroke" stroke="var(--bg)" stroke-width="4"';
+const ticks=(lo,hi)=>{const s=[2500,5000,10000,20000,50000].find(v=>(hi-lo)/v<=6)||1e5,a=[];for(let v=Math.ceil(lo/s)*s;v<=hi;v+=s)a.push(v);return a};
+function main(z){const s=$('main'),w=s.clientWidth,h=400,l=50,r=10;if(!w)return;const N=S.N,pa=[],bb=[];let ci=0;
+H.forEach(q=>{ci+=q.it;const t=q.t+.5,e=est(t);if(t>=NOW)return;if(e)pa.push([t,e]);bb.push([t,S.buy*1e4+ci])});pa.push([NOW,S.p*1e4]);
+const fp=z.P.map((v,m)=>[NOW+m,v]),fb=z.I.map((v,m)=>[NOW+m,(start(S)+v)/(1-S.sell/100)]),A=[...pa.slice(0,-1),...fp],Q=all()?[...bb.filter(d=>d[0]>=pa[0][0]&&d[0]<NOW),...fb]:fb;
+const v=[...A,...Q].map(d=>d[1]),lo=Math.min(...v)-1200,hi=Math.max(...v)+3200,x0=A[0][0],x1=Math.max(fp.at(-1)[0],NOW+3),x=t=>l+(t-x0)/(x1-x0)*(w-l-r),y=q=>h-28-(q-lo)/(hi-lo)*(h-44),pt=a=>a.map((d,i)=>(i?'L':'M')+x(d[0]).toFixed(1)+' '+y(d[1]).toFixed(1)).join('');
+const at=(a,t)=>{let i=a.findIndex(d=>d[0]>=t);if(i<=0)return a[Math.max(i,0)][1];const p=a[i-1],q=a[i];return p[1]+(q[1]-p[1])*(t-p[0])/((q[0]-p[0])||1)};
+let sh='',run=[],sn=0;const fl=()=>{if(run.length>1)sh+=`<path d="${run.map((d,i)=>(i?'L':'M')+x(d[0])+' '+y(d[1])).join('')}${[...run].reverse().map(d=>'L'+x(d[0])+' '+y(d[2])).join('')}Z" fill="var(--${sn>0?'a':'neg'})" opacity=".17"/>`};
+for(const d of Q){const t=d[0],p=at(A,t),g=p>=d[1]?1:-1;if(g!=sn&&run.length){fl();run=[run.at(-1)]}sn=g;run.push([t,p,d[1]])}fl();
+let yr='';const st=(x1-x0)/12>(w<560?7:13)?2:1;for(let q=Math.ceil(x0/12);q*12<=x1;q++)if(q%st==0)yr+=T(x(q*12),h-8,w<560?"'"+String(q).slice(2):q,'middle');
+const pe=y(z.p),qe=y(fb.at(-1)[1]),up=pe<=qe,nx=x(NOW);
+s.innerHTML=ticks(lo,hi).map(q=>`<line x1="${l}" x2="${w-r}" y1="${y(q)}" y2="${y(q)}" stroke="var(--line)"/>`+T(l-7,y(q)+4,(q/1e4).toFixed(1)+'억','end')).join('')+yr+sh+`<line x1="${nx}" x2="${nx}" y1="14" y2="${h-28}" stroke="var(--sub)" stroke-dasharray="3 4"/>`+T(nx,10,'지금','middle',B)
++`<path d="${pt(A.filter(d=>d[0]<=NOW))}" fill="none" stroke="var(--a)" stroke-width="2.5"/><path d="${pt(fp)}" fill="none" stroke="var(--a)" stroke-width="3" stroke-dasharray="8 4"/><path d="${pt(Q.filter(d=>d[0]<=NOW))}" fill="none" stroke="var(--b)" stroke-width="2.5"/><path d="${pt(fb)}" fill="none" stroke="var(--b)" stroke-width="3" stroke-dasharray="8 4"/>`
++`<circle cx="${x(fp.at(-1)[0])}" cy="${pe}" r="5" fill="var(--a)"/><circle cx="${x(fp.at(-1)[0])}" cy="${qe}" r="5" fill="var(--b)"/>`+`<g ${halo}>`+T(w-r,up?pe-13:pe+25,'집값 '+ok(z.p),'end',B)+T(w-r,up?qe+25:qe-13,'본전 '+ok(fb.at(-1)[1]),'end',B)+'</g>'
++[...A.filter((d,i)=>d[0]<=NOW||i%3==0)].map(d=>{const q=d[0]>=Q[0][0]?at(Q,d[0]):null,t=Math.floor(d[0]);return`<rect x="${x(d[0])-6}" y="0" width="12" height="${h-28}" fill="transparent" data-t="${Math.floor(t/12)}년 ${t%12+1}월: 집값 ${ok(d[1])}${q?`, 본전 ${ok(q)}, ${sg(d[1]-q)}만원`:''}"/>`}).join('');
+const s0=fp[0][1]>=fb[0][1];if(U.basis=='now'){const e=net(S,S.N,z)>=0;$('ch').textContent=N?`지금부터 보면 ${N}년 뒤 ${e?'이득':'손해'}입니다`:'보는 시점을 늘려 보세요'}else{const cr=[];let cur=s0;for(let m=1;m<fp.length;m++){const g=fp[m][1]>=fb[m][1];if(g!=cur){cr.push(m);cur=g}}const nm=m=>{const t=Math.floor(NOW+m);return Math.floor(t/12)+'년 '+(t%12+1)+'월'},wd=g=>g?'이득':'손해';$('ch').textContent=!cr.length?(N?`${N}년 내내 ${wd(s0)}입니다`:`지금은 ${wd(s0)}입니다`):cr.length==1?`${nm(cr[0])}부터 ${wd(!s0)}로 바뀝니다`:`${nm(cr[0])}부터 ${nm(cr[1])}까지는 ${wd(!s0)}, 그 뒤 다시 ${wd(s0)}`}}
+const near=(a,v)=>a.reduce((x,y,i)=>Math.abs(y-v)<Math.abs(a[x]-v)?i:x,0);
+function heat(z){const px=U.hx=='price',c=Math.round(S.p*10)/10,CX=px?[-.8,-.4,0,.4,.8,1.2].map(d=>+(c+d).toFixed(1)):[-2,0,1,2,3,4],RY={year:[1,2,3,5,7,10],rate:[3.5,4,4.5,5,5.5,6],extra:[0,300,500,1000,2000,3000]}[U.hy],Nn=Math.max(S.N,1),ge=S.N?((z.p/(S.p*1e4))**(1/S.N)-1)*100:0,ar=(Math.min(S.S,Nn)*S.r1+Math.max(0,Nn-S.S)*S.r2)/Nn;
+const mx=near(CX,px?z.p/1e4:ge),my=near(RY,U.hy=='year'?S.N:U.hy=='rate'?ar:S.x);
+$('hh').textContent=U.hy=='year'?(px?'그때 집값이 얼마면 이득일까':'한 해 몇 % 오르면 이득일까'):`${Nn}년 뒤, ${px?'집값':'상승률'}과 ${U.hy=='rate'?'금리':'추가 상환'}를 같이 보면`;
+$('heat').innerHTML='<span class="h"></span>'+CX.map(v=>`<span class="h">${px?v.toFixed(1)+'억':pc(v,0).replace(/^0/,'0')}</span>`).join('')+RY.map((v,j)=>{const N=U.hy=='year'?v:Nn,o={...S,...(U.hy=='rate'?{r1:v,r2:v}:U.hy=='extra'?{x:v}:{})},q=sim(o,N);return`<span class="h">${U.hy=='year'?v+'년 뒤':U.hy=='rate'?v.toFixed(1)+'%':v?n(v)+'만':'없음'}</span>`+CX.map((u,i)=>{const P=px?u*1e4:S.p*1e4*(1+u/100)**N,e=P*(1-S.sell/100)-start(S)-q.ci,k=Math.min(62,8+Math.abs(e)/9000*54);return`<button data-x="${u}" data-y="${v}" class="${i==mx&&j==my?'me':''}" style="background:color-mix(in srgb,var(--${e<0?'neg':'a'}) ${k}%,var(--mid))" aria-label="${px?u+'억':u+'%'}, ${v}: ${sg(e)}만원">${sg(e)}</button>`}).join('')}).join('')}
+const PR=()=>[['지금 그대로 유지',`집값 0%, 금리 ${RN}%`,{S:2,g1:0,r1:RN,g2:0,r2:RN}],['유지하다 오름','2년 0%, 그 뒤 해마다 2%',{S:2,g1:0,r1:RN,g2:2,r2:RN}],['꾸준히 오름','해마다 3%, 금리는 그대로',{S:2,g1:3,r1:RN,g2:3,r2:RN}],['내렸다가 회복','3년 동안 −3%, 그 뒤 3%. 금리 5.5%에서 4.5%',{S:3,g1:-3,r1:5.5,g2:3,r2:4.5}],['금리만 크게 오름',`집값 0%, 금리는 내 최고였던 ${MX}%`,{S:2,g1:0,r1:MX,g2:0,r2:MX}],['둘 다 나쁨',`집값 해마다 −2%, 금리 ${MX}%`,{S:2,g1:-2,r1:MX,g2:-2,r2:MX}]];
+const same=(a,b)=>['S','g1','r1','g2','r2'].every(k=>Math.abs(a[k]-b[k])<1e-6)&&(b.x===undefined||a.x==b.x);
+function scen(){const L=[...PR().map(p=>[p[0],p[1],{...S,...p[2]},-1]),...MY.map((m,i)=>[m.name,`${m.S.S}년 ${pc(m.S.g1)} 뒤 ${pc(m.S.g2)}, 금리 ${m.S.r1.toFixed(2)}%→${m.S.r2.toFixed(2)}%, 추가 상환 ${n(m.S.x)}만원`,{...S,...m.S,N:S.N},i])].map(d=>[...d,net(d[2],S.N)]),mx=Math.max(...L.map(d=>Math.abs(d[4])),1);
+$('sh').textContent=S.N?`${S.N}년 뒤, 상황별로 비교하면`:'상황별 비교';
+$('scen').replaceChildren(...L.map((d,k)=>{const b=document.createElement('button');b.className='sc'+(same(S,d[2])&&S.x==d[2].x?' on':'');const a=document.createElement('span'),v=document.createElement('b'),i=document.createElement('i'),t=document.createElement('span');a.textContent=d[0];v.textContent=sg(d[4])+'만원';t.className='sub';t.textContent=d[1];i.style.cssText=`width:${Math.max(1,Math.abs(d[4])/mx*100)}%;background:var(--${d[4]<0?'neg':'a'})`;b.append(a,v,t,i);b.onclick=()=>{S={...d[2]};run()};if(d[3]<0)return b;const w=document.createElement('div'),x=document.createElement('button');x.className='del';x.textContent='이 저장 지우기';x.onclick=()=>{MY.splice(d[3],1);run()};w.append(b,x);return w}))}
+function tor(){const s=$('tor'),w=s.clientWidth;if(!w)return;const b=net(S,S.N),q=(o,N=S.N)=>net({...S,...o},N)-b,L=[['집값 상승률 ±1%p',q({g1:S.g1-1,g2:S.g2-1}),q({g1:S.g1+1,g2:S.g2+1})],['대출금리 ±1%p',q({r1:S.r1+1,r2:S.r2+1}),q({r1:Math.max(0,S.r1-1),r2:Math.max(0,S.r2-1)})],['지금 집값 추정이 5% 틀리면',all()?q({p:S.p*.95}):0,all()?q({p:S.p*1.05}):0],['1년 일찍, 1년 늦게 보면',S.N?q({},S.N-1):0,q({},S.N+1)],['해마다 1,000만원 더 갚으면',0,q({x:S.x+1000})]].map(d=>[d[0],Math.min(d[1],d[2],0),Math.max(d[1],d[2],0)]).sort((a,b)=>b[2]-b[1]-a[2]+a[1]),mx=Math.max(...L.flatMap(d=>[-d[1],d[2]]),1),m=w/2,k=(m-74)/mx;
+{const k0=L.find(d=>!/추정/.test(d[0]))[0];$('th').textContent=`앞으로를 가장 크게 좌우하는 것은 ${/상승률/.test(k0)?'집값 상승률':/금리/.test(k0)?'대출금리':/갚으면/.test(k0)?'추가 상환':'보는 시점'}`}
+s.innerHTML=L.map((d,i)=>{const Y=i*66;return T(0,Y+15,d[0],'start',B)+(d[1]<-.5?`<rect x="${m+d[1]*k}" y="${Y+24}" width="${-d[1]*k}" height="26" rx="3" fill="var(--neg)"/>`+T(m+d[1]*k-6,Y+42,sg(d[1]),'end'):'')+(d[2]>.5?`<rect x="${m}" y="${Y+24}" width="${d[2]*k}" height="26" rx="3" fill="var(--a)"/>`+T(m+d[2]*k+6,Y+42,sg(d[2])):'')}).join('')+`<line x1="${m}" x2="${m}" y1="20" y2="322" stroke="var(--sub)"/>`}
+const row=(a,b,s='')=>`<div class="row"><span>${a}${s?`<span class="sub">${s}</span>`:''}</span><b>${b}</b></div>`;
+function rateC(){const s=$('rate'),w=s.clientWidth,h=280;if(!w)return;const A=[];H.forEach((r,i)=>{i%3?0:A.push([r.ym,r.rate,0,0]);A.at(-1)[2]+=r.it;A.at(-1)[3]++});const b=w/A.length,mx=Math.max(...A.map(d=>d[1])),nar=b<40;$('rh').textContent=`금리는 ${H[0].rate}%에서 ${mx}%까지 올랐다가 지금 ${RN}%입니다`;
+s.innerHTML=A.map((d,k)=>{const Hh=d[1]/mx*(h-64),Xx=k*b+b/2,L=k==A.length-1;return`<rect x="${Xx-b*.39}" y="${h-26-Hh}" width="${b*.78}" height="${Hh}" rx="3" fill="var(--${L?'hot':'b'})"/>`+(nar&&(k%3||A.length-k<3)&&!L&&d[1]!=mx?'':T(L?w:Xx,h-32-Hh,d[1].toFixed(nar?1:2),L?'end':'middle',L?HT:B))+(nar?'':T(Xx,h-36,n(d[2]),'middle','style="fill:#fff;font-weight:500"'))+(nar&&(k%4||A.length-k<3)&&!L?'':T(L?w:Xx,h-7,L?'지금':d[0].slice(2).replace('-','.'),L?'end':'middle'))+`<rect x="${k*b}" y="0" width="${b}" height="${h-26}" fill="transparent" data-t="${d[0]}부터 ${d[3]}달: 금리 ${d[1]}%, 이자 ${n(d[2])}만원"/>`}).join('')}
+function deal(){const s=$('deal'),w=s.clientWidth,h=340,l=48,r=8;if(!w||!DL.length)return;const v=DL.map(d=>d.v),p=S.p*1e4,lo=Math.min(...v,p)-1500,hi=Math.max(...v,p)+1500,x0=DL[0].t-.5,x1=NOW+.5,x=t=>l+(t-x0)/(x1-x0)*(w-l-r),y=q=>h-28-(q-lo)/(hi-lo)*(h-40);let yr='';for(let q=Math.ceil(x0/12);q*12<=x1;q++)yr+=T(x(q*12),h-8,q,'middle');
+s.innerHTML=ticks(lo,hi).map(q=>`<line x1="${l}" x2="${w-r}" y1="${y(q)}" y2="${y(q)}" stroke="var(--line)"/>`+T(l-7,y(q)+4,(q/1e4).toFixed(1)+'억','end')).join('')+yr+`<line x1="${l}" x2="${w-r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--hot)" stroke-width="2" stroke-dasharray="6 5"/>`+T(l+5,y(p)-8,'내 집 '+ok(p),'start',HT)+DL.map(d=>`<circle cx="${x(d.t)}" cy="${y(d.v)}" r="5.5" fill="var(--${d.f<=5?'b':d.f<=9?'c':'a'})" stroke="var(--soft)" stroke-width="1.5"/><circle cx="${x(d.t)}" cy="${y(d.v)}" r="11" fill="transparent" data-t="${d.d[0]}년 ${d.d[1]}월 ${d.d[2]}일, ${d.f}층, ${n(d.v)}만원"/>`).join('')}
+function run(skip){const z=sim(S,S.N),e=net(S,S.N,z),b=be(S,z),p0=S.p*1e4,w=S.N?S.N+'년 뒤':'지금 팔면',win=e>=0;
+for(const k in DEF){if(skip!='n_'+k)$('n_'+k).value=+(+S[k]).toFixed(2);if(skip!='s_'+k)$('s_'+k).value=S[k]}
+$('head').textContent=!S.N&&!all()?'몇 년 뒤를 볼지 정해 주세요':`${w} ${n(Math.abs(e))}만원 ${win?'이득':'손해'}`;
+$('say').textContent=S.N?`집값이 ${ok(p0)}에서 ${ok(z.p)}이 되고, 그동안 이자를 ${n(z.ci)}만원 더 냅니다. ${ok(b)}보다 비싸게 팔 수 있으면 이득입니다.`:all()?`취득한 뒤 집값은 ${sg(p0-S.buy*1e4)}만원, 실제로 낸 이자는 ${n(I0)}만원입니다.`:'보는 시점을 1년 뒤 이상으로 옮기면 앞으로의 손익이 나옵니다.';
+$('b0').textContent=w+' 손익';$('b1').textContent=sg(e)+'만원';$('b1').style.color=`var(--${win?'a':'neg'})`;$('b2').textContent=ok(b);$('b3').textContent=ok(z.p);
+$('p1h').textContent=`처음 ${S.S}년`;$('p2h').textContent=`그 뒤 (${S.S+1}년째부터)`;$('p2').classList.toggle('off',S.N<=S.S);
+const ng=S.N?((b/p0)**(1/S.N)-1)*100:0;$('need').innerHTML=S.N?row('본전을 지키는 데 필요한 집값 변화',(ng>0?'해마다 ':'해마다 ')+pc(ng),ng<0?`해마다 ${Math.abs(ng).toFixed(1)}%씩 내려도 ${S.N}년 뒤 본전입니다.`:`해마다 이만큼은 올라야 ${S.N}년 뒤 본전입니다.`)+row('예상 집값에서 남는 여유',sg(z.p-b)+'만원',`집값이 예상보다 ${Math.abs((b/z.p-1)*100).toFixed(1)}% ${b<z.p?'낮아도 본전':'높아야 본전'}`)+row('그때 남은 대출',n(z.b)+'만원',`지금 ${n(B0)}만원에서 원금 ${n(z.cp)}만원을 갚은 뒤`):'';
+main(z);heat(z);scen();tor();rateC();deal();
+const q=irr(S,z);$('ih').textContent=!q||q.r===null?'내 돈의 수익률':`${S.N?S.N+'년 뒤까지 보면 ':''}내 돈은 한 해 ${pc(q.r)}`;const qn=all()&&S.N?irr(S,sim(S,0)):null;$('inv').innerHTML=q?(qn&&qn.r!==null?row('지금 바로 판다면 내 돈 수익률','한 해 '+pc(qn.r)):'')+row('집에 들어간 내 돈',ok(q.put),S.N?w+'까지 넣은 원리금 포함':'지금까지 넣은 원리금 포함')+row('팔고 대출 갚으면 남는 돈',ok(q.end))+row(`같은 돈을 한 해 ${S.alt}%로 굴렸다면`,ok(q.alt),`집이 ${q.end>=q.alt?'':'덜 벌어 '}${n(Math.abs(q.end-q.alt))}만원 ${q.end>=q.alt?'더 많습니다':'적습니다'}. ${S.alt}%는 보장된 수익이 아닙니다.`):'<p class="sub">보는 시점을 1년 뒤 이상으로 옮겨 보세요.</p>';
+const g0=p0-S.buy*1e4,own=S.buy*1e4-BOR+R0;$('past').innerHTML=row('집값 상승',sg(g0)+'만원',`취득가 ${ok(S.buy*1e4)}에서 ${ok(p0)} 추정`)+row('실제로 낸 이자','−'+n(I0)+'만원',kym(H[0].ym)+'부터 '+kym(H.at(-1).ym)+'까지')+row('이자 빼고 남은 이익',sg(g0-I0)+'만원')+row('들어간 내 돈 대비',pc((g0-I0)/own*100,0),`처음 ${n(S.buy*1e4-BOR)}만원과 갚은 원금 ${n(R0)}만원 기준. 빚 없이 샀다면 ${pc(g0/(S.buy*1e4)*100,0)}입니다.`);
+extra();for(const k of['basis','hx','hy'])$(k).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==U[k]));
+keep('naebu.sim',{S,U,MY})}
+for(const k in FD)for(const c of['n_','s_'])$(c+k).addEventListener(c=='n_'?'input':'input',e=>{const f=FD[k],v=parseFloat(e.target.value);if(!isFinite(v)||v<f[2]||v>f[3])return;S[k]=k=='N'||k=='S'?Math.round(v):v;if(k=='p')U.pm=1;run(c+k)});
+for(const k in FD)$('n_'+k).addEventListener('change',e=>{const f=FD[k],v=parseFloat(e.target.value);const q=isFinite(v)?Math.min(f[3],Math.max(f[2],k=='N'||k=='S'?Math.round(v):v)):S[k];if(q===S[k])e.target.value=+(+q).toFixed(2);else{S[k]=q;if(k=='p')U.pm=1;later()}});
+for(const k of['basis','hx','hy'])$(k).onclick=e=>{const b=e.target.closest('[data-v]');if(b){U[k]=b.dataset.v;run()}};
+$('heat').onclick=e=>{const d=e.target.dataset;if(d.x===undefined)return;const y=+d.y,x=+d.x;if(U.hy=='year')S.N=y;else if(!S.N)S.N=1;if(U.hy=='rate')S.r1=S.r2=y;if(U.hy=='extra')S.x=y;const g=U.hx=='g'?x:((x/S.p)**(1/S.N)-1)*100;S.g1=S.g2=g;run()};
+$('save').onclick=()=>{if(MY.length>=6)MY.shift();let i=1;while(MY.some(m=>m.name=='내 조건 '+i))i++;MY.push({name:'내 조건 '+i,S:{S:S.S,g1:S.g1,r1:S.r1,g2:S.g2,r2:S.r2,x:S.x}});run()};
+const tip=v=>{const t=v.target.closest?.('[data-t]')?.dataset.t,o=$('tip');if(!t)return void(o.style.display='none');o.textContent=t;o.style.display='block';o.style.left=Math.max(8,Math.min(innerWidth-o.offsetWidth-8,v.clientX+10))+'px';o.style.top=Math.max(8,v.clientY-o.offsetHeight-12)+'px'};addEventListener('pointermove',tip);addEventListener('pointerdown',tip);
+let W=innerWidth;addEventListener('resize',()=>{if(W!=innerWidth){W=innerWidth;H.length?run():deal()}});new ResizeObserver(()=>{const w=$('main').clientWidth;if(H.length&&w!=run.w){run.w=w;run()}}).observe($('main'));
+
+// ---- 폰에만 저장하는 자료 ----
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const mi=d=>+d.slice(0,4)*12+ +d.slice(5,7)-1,tt=d=>mi(d)+ +d.slice(8,10)/31,kym=y=>+y.slice(0,4)+'년 '+ +y.slice(5,7)+'월',kd=d=>kym(d)+' '+ +d.slice(8,10)+'일';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const num=(v,a,b)=>typeof v=='number'&&isFinite(v)&&v>=a&&v<=b,isD=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(new Date(d))&&new Date(d).toISOString().slice(0,10)==d;
+function valid(o){
+  if(!o||o.type!='my-home'||!o.loan||!o.home||!Array.isArray(o.pays)||!o.pays.length)return'내 부동산 대출 파일이 아닙니다.';
+  if(!num(o.loan.amount,1,1e11)||!num(o.loan.months,1,600)||!num(o.home.buy,.01,1000)||!num(o.home.floor,1,200))return'대출금, 취득가, 층 정보가 올바르지 않습니다.';
+  const seen=new Set;let b=o.loan.amount;
+  for(const p of o.pays){if(!isD(p.d)||!num(p.rate,0,30)||!num(p.pr,0,1e11)||!num(p.it,0,1e10))return'납입 내역에 잘못된 줄이 있습니다.';const m=p.d.slice(0,7);if(seen.has(m))return kym(m)+' 납입이 두 번 있습니다.';seen.add(m);b-=p.pr}
+  for(const e of o.extras||[]){if(!isD(e.d)||!num(e.pr,1,1e11))return'추가 상환에 잘못된 줄이 있습니다.';b-=e.pr}
+  if(b<0)return'갚은 원금이 대출금보다 많습니다.';
+  if(o.pays.length>o.loan.months)return'납입 횟수가 전체 회차보다 많습니다.';
+  return''}
+const clean=o=>({type:'my-home',version:1,home:{name:String(o.home.name||'').slice(0,60),floor:Math.round(o.home.floor),buy:o.home.buy},loan:{amount:o.loan.amount,months:o.loan.months},pays:o.pays.map(p=>({d:p.d,rate:p.rate,pr:p.pr,it:p.it})).sort((a,b)=>a.d<b.d?-1:1),extras:(o.extras||[]).map(e=>({d:e.d,pr:e.pr})).sort((a,b)=>a.d<b.d?-1:1)});
+
+// ---- 자료에서 계산의 출발점 만들기 ----
+function setup(){
+  const old=RN,oldBuy=DEF.buy;FL=D.home.floor;BOR=D.loan.amount/1e4;NOW=tt(today());
+  let b=D.loan.amount;const T0=mi(D.pays[0].d)-1,ex=D.extras;
+  H=D.pays.map(p=>{b-=p.pr;return{ym:p.d.slice(0,7),d:p.d,t:mi(p.d),rate:p.rate,pr:p.pr/1e4,it:p.it/1e4}});
+  b-=ex.reduce((a,e)=>a+e.pr,0);B0=b/1e4;I0=H.reduce((a,r)=>a+r.it,0);R0=(D.loan.amount-b)/1e4;
+  RN=H.at(-1).rate;MX=Math.max(...H.map(r=>r.rate));LEFT=Math.max(1,D.loan.months-H.length);
+  const end=Math.max(H.at(-1).t,...ex.map(e=>mi(e.d)));HF=Array(end-T0).fill(0);
+  H.forEach(r=>HF[r.t-T0-1]+=r.it+r.pr);ex.forEach(e=>HF[Math.max(0,mi(e.d)-T0-1)]+=e.pr/1e4);
+  const q=DL.length&&est(tt(DEALS.asOf));const lp=U.lp||read('naebu.sim')?.U?.lp;P0=q?Math.round(q/100)/100:num(lp,.1,1000)?lp:D.home.buy;const saved=q?P0:lp||0;
+  DEF={p:P0,N:5,S:2,g1:0,r1:RN,g2:2,r2:RN,x:0,buy:D.home.buy,sell:0,alt:8};
+  FD.p[3]=Math.max(7,Math.ceil(P0+1));FD.p[2]=Math.min(4,Math.max(.5,Math.floor(P0-1)));FD.buy[2]=Math.max(.1,D.home.buy-1);FD.buy[3]=D.home.buy+2;
+  for(const k of['p','buy'])for(const c of['n_','s_']){$(c+k).min=FD[k][2];$(c+k).max=FD[k][3]}
+  if(S.N===undefined)S={...DEF};if(!U.pm)S.p=P0;U.lp=saved;
+  if(old&&old!=RN)for(const k of['r1','r2'])if(S[k]==old)S[k]=RN;
+  if(oldBuy&&S.buy==oldBuy)S.buy=DEF.buy}
+function takeSim(s){const lp=U.lp;S={...DEF};for(const k in DEF)if(s?.S&&num(s.S[k],-1e6,1e6))S[k]=s.S[k];for(const k in U)if(s?.U&&k in s.U)U[k]=s.U[k];U.lp=lp;if(!['all','now'].includes(U.basis))U.basis='all';if(!['price','g'].includes(U.hx))U.hx='price';if(!['year','rate','extra'].includes(U.hy))U.hy='year';
+  MY=(Array.isArray(s?.MY)?s.MY:[]).filter(m=>m&&m.S&&['S','g1','r1','g2','r2','x'].every(k=>num(m.S[k],-1e6,1e6))).slice(0,6).map(m=>({name:String(m.name).slice(0,30),S:m.S}));if(!U.pm)S.p=P0}
+const store=()=>{if(!keep('naebu.loan',D))note('저장하지 못했습니다. 폰 저장 공간을 확인해 주세요.')};
+
+// ---- 홈에 추가된 표시 ----
+function netBy(v){const b=U.basis;U.basis=v;const r=net(S,S.N);U.basis=b;return r}
+const set=(q,v)=>document.querySelectorAll(q).forEach(e=>e.textContent=v);
+function extra(){
+  for(const v of['all','now'])$('v_'+v).textContent=v=='now'&&!S.N?'0만원':sg(netBy(v))+'만원';
+  $('who').textContent=U.show?`${D.home.name} ${FL}층, 취득가 ${ok(S.buy*1e4)}, 대출 ${ok(D.loan.amount/1e4)}`:'내 집 정보는 숨겨져 있습니다.';
+  $('show').hidden=false;$('show').textContent=U.show?'숨기기':'보기';
+  $('auto').hidden=!U.pm;$('pnote').textContent=U.pm?`직접 넣은 집값입니다. 실거래로 추정한 값은 ${ok(P0*1e4)}입니다.`:'집값은 실거래로 추정한 값이고, 거래가 새로 들어오면 따라 바뀝니다.';
+  set('[data-own]',n(S.buy*1e4-BOR));set('[data-cnt]',H.length);set('[data-left]',LEFT);set('[data-t0]',(m=>Math.floor(m/12)+'년 '+(m%12+1)+'월')(H[0].t-1));set('[data-span]',kym(H[0].ym)+'~'+kym(H.at(-1).ym));
+  week()}
+function fresh(){const a=DEALS.asOf;if(!a)return'실거래 자료를 읽지 못했습니다.';const d=Math.floor((new Date(today())-new Date(a))/864e5);return`실거래 마지막 갱신 성공: ${kd(a)}`+(d>10?`. ${d}일째 새 자료를 받지 못해 예전 자료로 계산합니다.`:'')}
+function week(){
+  const h=DEALS.history||[],z=h.at(-1);$('fresh').textContent=fresh();
+  const p=z&&[...h].reverse().find(q=>(new Date(z.asOf)-new Date(q.asOf))/864e5>=6);
+  if(!p){$('wh').textContent='지난주와 비교';$('week').innerHTML='<p class="sub">비교할 지난 기록이 아직 없습니다. 자동 갱신이 한 주 더 쌓이면 집값 몫과 이자 몫으로 나눠 보여줍니다.</p>';return}
+  const r=v=>Math.round(v*FC(FL)/100)*100,a=r(p.base),b=r(z.base),dp=b-a,di=-H.filter(q=>q.d>p.asOf&&q.d<=z.asOf).reduce((s,q)=>s+q.it,0),t=dp+di,days=Math.round((new Date(z.asOf)-new Date(p.asOf))/864e5);
+  $('wh').textContent=`${days<=8?'지난주':kd(p.asOf)}보다 손익이 ${Math.round(t)?n(Math.abs(t))+'만원 '+(t>0?'좋아졌습니다':'나빠졌습니다'):'그대로입니다'}`;
+  $('week').innerHTML=row('집값 몫',sg(dp)+'만원',`실거래 추정 ${ok(a)}에서 ${ok(b)}`)+row('이자 몫',sg(di)+'만원',di?'이 기간에 낸 이자':'이 기간에 낸 이자가 없습니다')+`<p class="sub" style="margin:8px 0 0">${kd(p.asOf)}과 ${kd(z.asOf)}의 지금 손익(처음부터 전부)을 비교했습니다.</p>`}
+function dealText(){$('dh').textContent=`실거래 ${DL.length}건`;const q=D&&DL.length&&est(tt(DEALS.asOf));$('ds').textContent='점 하나가 거래 한 건입니다.'+(q?` 내 층은 거래가 드물어, 최근 3개월 거래를 층별로 환산한 중간값에 내 층 할인율 ${Math.round((1-FC(FL))*100)}%를 적용해 ${ok(P0*1e4)}으로 추정했습니다.`:'');set('[data-asof]',DEALS.asOf?kd(DEALS.asOf):'');if(!D)$('fresh').textContent=fresh()}
+
+// ---- 납입 관리 ----
+let full=0,ed=null,hand=0;
+const items=()=>[...D.pays.map((p,i)=>({k:'pays',i,...p})),...D.extras.map((p,i)=>({k:'extras',i,...p}))].sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:a.k<b.k?-1:1);
+function list(){const L=items(),b={};let q=D.loan.amount;for(const r of[...L].reverse()){q-=r.pr;b[r.k+r.i]=q}
+  $('plist').innerHTML=L.slice(0,full?1e4:6).map(r=>`<button class="pay" data-k="${r.k}" data-i="${r.i}"><span>${kd(r.d)}</span><b>${r.k=='pays'?n(r.pr+r.it):n(r.pr)}원</b><span class="sub">${r.k=='pays'?`금리 ${r.rate}%, 이자 ${n(r.it)}원, 원금 ${n(r.pr)}원`:'추가 상환'}, 남은 대출 ${n(b[r.k+r.i])}원</span></button>`).join('');
+  $('more').hidden=L.length<=6;$('more').textContent=full?'최근 것만 보기':`전체 ${L.length}건 보기`;
+  const last=D.pays.at(-1).d,t=today(),miss=mi(t)-mi(last)-(+t.slice(8)<+last.slice(8)?1:0);
+  $('due').textContent=miss>0?`${kym(last)} 납입까지 들어 있습니다. 그 뒤 ${miss}달치를 추가해 주세요.`:`${kym(last)} 납입까지 모두 들어 있습니다. 줄을 누르면 고치거나 지울 수 있습니다.`}
+const bal=()=>D.loan.amount-items().reduce((a,r)=>a+r.pr,0);
+function guess(){const r=parseFloat($('f_rate').value),b=bal(),l=D.pays.at(-1),k=D.loan.months-D.pays.length;if(hand||!(r>=0)||k<1)return;const it=Math.round(b*r/1200),lastEx=D.extras.some(e=>e.d>l.d),pay=r==l.rate&&!lastEx?l.pr+l.it:Math.round(r?b*r/1200/(1-(1+r/1200)**-k):b/k);$('f_it').value=it;$('f_pr').value=Math.min(b,pay-it)}
+function open_(k,i){ed={k,i};hand=i>=0;const p=k=='pays',o=i>=0?D[k][i]:null;$('dt').textContent=(p?'납입 ':'추가 상환 ')+(o?'고치기':'추가');$('err').textContent='';document.querySelectorAll('[data-p]').forEach(e=>e.hidden=!p);$('prl').textContent=p?'원금(원)':'추가로 갚은 돈(원)';$('del').hidden=!o;$('del').textContent='지우기';
+  if(o){$('f_d').value=o.d;$('f_rate').value=o.rate??'';$('f_it').value=o.it??'';$('f_pr').value=o.pr;$('fnote').textContent=''}
+  else if(p){const l=D.pays.at(-1),m=mi(l.d)+1,ds=D.pays.map(p=>+p.d.slice(8)),dd=Math.min(28,ds.reduce((a,v)=>ds.filter(x=>x==v).length>ds.filter(x=>x==a).length?v:a));$('f_d').value=Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')+'-'+String(dd).padStart(2,'0');$('f_rate').value=l.rate;guess();$('fnote').textContent='이자와 원금은 금리로 계산한 예상값입니다. 은행 알림의 금액과 다르면 고쳐 주세요.'}
+  else{$('f_d').value=today();$('f_pr').value='';$('fnote').textContent=`지금 남은 대출은 ${n(bal())}원입니다.`}
+  $('dlg').showModal()}
+function change(o,m){D=clean(o);store();setup();list();dealText();run();$('dlg').close();note(m)}
+$('form').onsubmit=e=>{e.preventDefault();const p=ed.k=='pays',v=x=>$(x).value.trim()===''?NaN:Number($(x).value),r=p?{d:$('f_d').value,rate:v('f_rate'),pr:Math.round(v('f_pr')),it:Math.round(v('f_it'))}:{d:$('f_d').value,pr:Math.round(v('f_pr'))};
+  if(!isD(r.d)||(p&&(!num(r.rate,0,30)||!num(r.it,0,1e10)))||!num(r.pr,p?0:1,1e11)){$('err').textContent='빈칸이나 잘못된 숫자가 있습니다.';return}
+  if(r.d>today()){$('err').textContent='아직 오지 않은 날짜입니다.';return}
+  if(!p&&r.d<D.pays[0].d){$('err').textContent='첫 납입일보다 빠른 날짜입니다.';return}
+  const o={...D,[ed.k]:[...D[ed.k]]};if(ed.i>=0)o[ed.k][ed.i]=r;else o[ed.k].push(r);const w=valid(o);if(w){$('err').textContent=w;return}change(o,'저장했습니다.')};
+$('del').onclick=()=>{if($('del').textContent=='지우기'){$('del').textContent='한 번 더 누르면 지워집니다';return}const o={...D,[ed.k]:D[ed.k].filter((_,i)=>i!=ed.i)},w=valid(o);if(w){$('err').textContent=o.pays.length?w:'마지막 한 건은 지울 수 없습니다.';return}change(o,'지웠습니다.')};
+$('cls').onclick=()=>$('dlg').close();$('f_rate').oninput=guess;$('f_it').oninput=$('f_pr').oninput=()=>hand=1;
+$('addpay').onclick=()=>open_('pays',-1);$('addex').onclick=()=>open_('extras',-1);$('more').onclick=()=>{full=!full;list()};
+$('plist').onclick=e=>{const b=e.target.closest('.pay');if(b)open_(b.dataset.k,+b.dataset.i)};
+
+// ---- 백업 ----
+let nt;function note(m){$('msg').textContent=m;$('msg').hidden=false;clearTimeout(nt);nt=setTimeout(()=>$('msg').hidden=true,3500)}
+$('out').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify({...D,sim:{S,U,MY}},null,1)],{type:'application/json'}));a.href=u;a.download=`내부동산_백업_${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);note('백업 파일을 내려받았습니다.')};
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>$('file').click());
+const ask=(q,d)=>new Promise(r=>{$('aq').textContent=q;$('ad').textContent=d;$('ask').onclose=()=>r($('ask').returnValue=='y');$('ayes').onclick=()=>$('ask').close('y');$('ano').onclick=()=>$('ask').close('');$('ask').returnValue='';$('ask').showModal()});
+$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(e){return note('읽을 수 없는 파일입니다.')}
+  const w=valid(o);if(w)return note(w);
+  if(D&&!await ask('지금 폰에 있는 자료를 바꿀까요?',`불러올 파일에는 납입 ${o.pays.length}건, 추가 상환 ${(o.extras||[]).length}건이 있습니다. 지금 자료(납입 ${D.pays.length}건)는 사라집니다.`))return;
+  const cur={S,U:{...U},MY};D=clean(o);store();S={};setup();takeSim(o.sim||(cur.S.N!==undefined?{...cur,S:{...cur.S,buy:D.home.buy,r1:RN,r2:RN}}:null));begin();note('불러왔습니다. 이 폰에만 저장됩니다.');navigator.storage?.persist?.()};
+$('show').onclick=()=>{U.show=U.show?0:1;run()};$('auto').onclick=()=>{U.pm=0;S.p=P0;run()};
+
+// ---- 숫자를 고친 직후 누른 버튼이 사라지지 않게, 누르는 동안에는 다시 그리지 않는다 ----
+let pend=0,lt;function flush(){clearTimeout(lt);if(pend){pend=0;run()}}
+function later(){pend=1;clearTimeout(lt);lt=setTimeout(function f(){if(held)lt=setTimeout(f,100);else flush()},400)}
+let held=0;addEventListener('pointerdown',()=>held=1,true);for(const k of['pointerup','pointercancel'])addEventListener(k,()=>held=0,true);addEventListener('click',()=>setTimeout(flush));
+
+// ---- 시작 ----
+{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap';document.head.append(l)} // 글꼴이 늦어도 앱은 바로 열린다
+function begin(){$('empty').hidden=!!D;$('app').hidden=!D;$('basis').hidden=$('hint').hidden=!D;$('head').textContent='내 부동산';if(!D){$('show').hidden=true;$('say').textContent='대출을 끼고 산 집이 이자를 빼고도 이득인지 보는 앱입니다.';return}list();dealText();run()}
+(async()=>{D=read('naebu.loan');if(D&&valid(D))D=null;
+  try{const r=await fetch('data/deals.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();if(!Array.isArray(j.deals)||!isD(j.asOf))throw 0;DEALS=j}catch(e){}
+  DL=DEALS.deals.map(d=>({t:d[0]*12+d[1]-1+d[2]/31,f:d[3],v:d[4],d}));
+  if(D){D=clean(D);setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2'])if(S[k]==s.RN)S[k]=RN}
+  begin();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){setup();list();run()}});
+}
