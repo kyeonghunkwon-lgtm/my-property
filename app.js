@@ -179,13 +179,23 @@ const pmt=(b,r,k)=>b<=0||k<1?0:r?b*r/(1-(1+r)**-k):b/k;
 function sched(rate,lo=0,lx=0,term=1){const r=rate/1200,p0=pmt(B0,r,LEFT);let b=B0,it=0;const rows=[],e0=Math.min(b,lo);b-=e0;
   for(let m=1;m<=LEFT&&b>1e-6;m++){const i=b*r,p=term?p0:pmt(b,r,LEFT-m+1);let q=Math.min(b,p-i);if(m==LEFT)q=b;b-=q;let e=0;if(m%12==0&&lx){e=Math.min(b,lx);b-=e}it+=i;rows.push({i,q,e,b:Math.max(0,b)})}
   return{rows,it,m:rows.length,p:rows[0]?rows[0].i+rows[0].q:0,e0,tot:it+B0}}
-const seg=(id,L,pct)=>{const t=L.reduce((a,d)=>a+d[1],0);$(id).innerHTML=L.map(d=>`<i${/[bc]/.test(d[2])?' class="dk"':''} style="width:${d[1]/t*100}%;background:var(--${d[2]})" data-t="${d[0]} ${big(d[1])}, ${(d[1]/t*100).toFixed(1)}%">${pct&&d[1]/t>=.1?Math.round(d[1]/t*100)+'%':''}</i>`).join('')};
+const seg=(id,L)=>{const t=L.reduce((a,d)=>a+d[1],0);$(id).innerHTML=L.map(d=>`<i style="width:${d[1]/t*100}%;background:var(--${d[2]})" data-t="${d[0]} ${big(d[1])}, ${(d[1]/t*100).toFixed(1)}%"></i>`).join('')};
+// 집값을 원으로 나눈 그림. 바깥의 얇은 선이 내 순자산이고, 이자는 집값에 들어 있지 않아 아래에 따로 그린다.
+function donut(id,L,eq,rate,own,it,pr,net){const t=L.reduce((a,d)=>a+d[1],0),R=92,Q=2*Math.PI*R,R2=116,Q2=2*Math.PI*R2,me=Math.max(0,Math.min(1,eq/t)),paid=pr+it;let o=0;
+  const arc=(r,len,all,off,c,w,x='')=>`<circle cx="130" cy="130" r="${r}" fill="none" stroke="var(--${c})" stroke-width="${w}" stroke-dasharray="${len} ${all-len}" stroke-dashoffset="${-off}" transform="rotate(-90 130 130)" ${x}/>`;
+  $(id).innerHTML=`<svg viewBox="0 0 260 260" role="img" aria-label="순자산율 ${rate}, ${L.map(d=>d[0]+' '+d[3]).join(', ')}">`+L.map(d=>{const l=d[1]/t*Q,g=L.length>1?Math.min(3,l*.4):0,s=arc(R,l-g,Q,o+g/2,d[2],28,`data-t="${d[0]} ${big(d[1])}, 집값의 ${d[3]}"`);o+=l;return s}).join('')
+    +(me>.02?arc(R2,me*Q2-3,Q2,1.5,'ink',3,'stroke-linecap="round" opacity=".75"'):'')
+    +`<text x="130" y="104" text-anchor="middle" class="d1">내 순자산율</text><text x="130" y="143" text-anchor="middle" class="d2">${rate}</text><text x="130" y="169" text-anchor="middle" class="d1">${big(eq).replace('-','−')}</text></svg>`
+    +`<div class="dl lgd">${L.map(d=>`<span>${dot(d[2])}${d[0]}<b>${d[3]}</b></span>`).join('')}</div>`
+    +`<div class="ds"><div><span>순수 내 돈</span><b>${man_(own+pr)}</b></div><div><span>낸 이자</span><b>${man_(it)}</b></div><div><span>이자 뺀 ${net<0?'손실':'수익'}</span><b style="color:var(--${net<0?'neg':'a'})">${sg(net)}만원</b></div></div>`
+    +(paid>0?`<div class="di"><p><span>은행에 낸 돈</span><b>${man_(paid)}</b></p><div class="stk"><i style="width:${pr/paid*100}%;background:var(--c)" data-t="상환한 원금 ${man_(pr)}"></i><i style="width:${it/paid*100}%;background:var(--neg)" data-t="이자 ${man_(it)}"></i></div><p class="lgd"><span>${dot('c')}원금 ${(100-Math.round(it/paid*100))}%</span><span>${dot('neg')}이자 ${Math.round(it/paid*100)}%</span></p></div>`:'')}
 const dot=c=>`<i style="background:var(--${c})"></i>`;
 // 집값(v)을 처음 넣은 돈, 상환한 원금(pr), 집값 변화, 남은 대출(b)로 나눈다. 앞의 셋을 더하면 내 몫이고, 낸 이자(it)는 내 몫에 남지 않아 따로 뺀다.
 function share(id,o,s,w=['지금까지','집값이']){const by=S.buy*1e4,own=by-BOR,g=o.v-by,eq=o.v-o.b,net=g-o.it,part=own>=0&&g>=0,t=c=>part?dot(c):'',
   // 집값을 100%로 본 비율. 보이는 숫자끼리 더해도 맞도록 소수 첫째 자리에서 맞춘 값으로 더하고 뺀다.
   f=x=>Math.round(x/o.v*1000)/10,p1=f(own),p2=f(o.pr),pd=f(o.b),q=(x,v)=>x+`<span class="pct">집값의 ${v<0&&v>-.05?'0.0':v.toFixed(1).replace('-','−')}%</span>`;
-  seg(id,(part?[['처음 넣은 내 돈',own,'a'],['상환한 원금',o.pr,'c'],['집값이 오른 돈',g,'d']]:[['내 몫',Math.max(eq,0),'a']]).concat([['남은 대출',o.b,'b']]).filter(d=>d[1]>0),1);
+  const pt=v=>(v<0&&v>-.05?0:v).toFixed(1).replace('-','−')+'%';
+  donut(id,(part?[['처음 넣은 내 돈',own,'a',pt(p1)],['상환한 원금',o.pr,'c',pt(p2)],['집값이 오른 돈',g,'d',pt(100-pd-p1-p2)]]:[['내 몫',Math.max(eq,0),'a',pt(100-pd)]]).concat([['남은 대출',o.b,'b',pt(pd)]]).filter(d=>d[1]>0),eq,pt(100-pd),own,o.it,o.pr,net);
   return row(t('a')+'처음 넣은 내 돈',q(man_(own),p1))+row(t('c')+'상환한 원금',q(man_(o.pr),p2),`${w[0]} 은행에 낸 돈 ${man_(o.pr+o.it)}에서 이자 ${man_(o.it)}을 뺀 돈`)+row('<b>순수 내 돈</b>',q(man_(own+o.pr),p1+p2),'처음 넣은 돈 + 상환한 원금')
     +row(t('d')+w[1]+(g<0?' 내린 돈':' 오른 돈'),q(sg(g)+'만원',100-pd-p1-p2))+row(`<b>${part?'':dot('a')}내 몫</b>`,q(man_(eq),100-pd),`순수 내 돈 ${g<0?'−':'+'} ${w[1]} ${g<0?'내린':'오른'} 돈`)+row(dot('b')+'남은 대출',q(man_(o.b),pd),s)
     +row(`<b>이자까지 뺀 ${net<0?'손실':'수익'}</b>`,`<span style="color:var(--${net<0?'neg':'a'})">${sg(net)}만원</span>`,`${w[1]} ${g<0?'내린':'오른'} 돈 ${sg(g)}만원에서 이자 ${man_(o.it)}을 뺀 돈`)}
@@ -265,7 +275,7 @@ function goal_(){const f=N=>{const z=sim(S,N);return[be(S,z)+S.gl/(1-S.sell/100)
   $('goh').textContent=`${man_(S.gl)} 벌려면 ${N}년 뒤 ${ok(f(N)[0])}에 팔아야 합니다`;
   $('go').innerHTML=[...new Set([1,3,5,7,10,N])].sort((a,b)=>a-b).map(k=>{const v=f(k),r=g(k);return row(`${k}년 뒤에 판다면`,ok(v[0]),r<=0?`지금보다 낮아도 됩니다(해마다 ${pc(r)}).`:`해마다 ${pc(r)} 올라야 합니다. ${v[1]>=v[0]?'지금 넣은 조건이면 넘습니다.':'지금 넣은 조건으로는 '+man_(v[0]-v[1])+' 모자랍니다.'}`)}).join('')}
 function tabs(){home_();({loan:loan_,price:price_,sim:goal_})[TAB]?.()}
-function go(k){TAB=k;for(const v of['home','loan','price','sim','rec'])$('t-'+v).hidden=v!=k;$('toph').hidden=k=='sim'&&!!D;$('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==k));scrollTo(0,0);if(D)run()}
+function go(k){TAB=k;for(const v of['home','loan','price','sim','rec'])$('t-'+v).hidden=v!=k;$('toph').hidden=k=='sim'&&!!D;$('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==k));$('sc').scrollTo(0,0);if(D)run()}
 $('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};$('duego').onclick=()=>{fixr=0;go('rec');rbox();$('rt_v').focus()};
 $('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab=='home'));
 
@@ -337,14 +347,14 @@ let held=0;addEventListener('pointerdown',()=>held=1,true);for(const k of['point
 
 // ---- 시작 ----
 {const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap';document.head.append(l)} // 글꼴이 늦어도 앱은 바로 열린다
-function begin(){$('empty').hidden=!!D;$('app').hidden=!D;$('basis').hidden=$('hint').hidden=!D;$('top').textContent='내 부동산';$('k3').hidden=!D;if(!D){$('show').hidden=true;$('tops').textContent='대출을 끼고 산 집이 이자를 빼고도 이득인지 보는 앱입니다.';return}list();dealText();run()}
+function begin(){$('empty').hidden=!!D;$('app').hidden=$('nav').hidden=!D;$('basis').hidden=$('hint').hidden=!D;$('top').textContent='내 부동산';$('k3').hidden=!D;if(!D){$('show').hidden=true;$('tops').textContent='대출을 끼고 산 집이 이자를 빼고도 이득인지 보는 앱입니다.';return}list();dealText();run()}
 (async()=>{D=read('naebu.loan');if(D&&valid(D))D=null;
   try{const r=await fetch('data/deals.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();if(!Array.isArray(j.deals)||!isD(j.asOf))throw 0;DEALS=j}catch(e){}
   AL=DEALS.deals.map(d=>({t:d[0]*12+d[1]-1+d[2]/31,f:d[3],v:d[4],k:d[5]||0,d}));DL=AL.filter(d=>!d.k);lows(); // 여섯째 칸이 있으면 다른 면적
   let c=0;if(D){D=clean(D);c=fill();if(c)store();setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2','lr'])if(S[k]==s.RN)S[k]=RN}
   begin();if(c)note(`${c}달치 납입을 계산해 넣었습니다.`);fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 // 새 버전이 올라왔으면 스스로 새로 연다. 입력 중이거나 창이 열려 있으면 다음 기회로 미룬다.
-const VER=13;$('ver').textContent='앱 버전 '+VER;
+const VER=14;$('ver').textContent='앱 버전 '+VER;
 async function fresher(){try{const t=await(await fetch('./?t='+Date.now(),{cache:'no-store'})).text(),v=+(t.match(/app\.js\?v=(\d+)/)||[])[1];if(v>VER&&!document.querySelector('dialog[open]')&&!/INPUT/.test(document.activeElement?.tagName)&&read('naebu.up')!==v){keep('naebu.up',v);location.reload()}}catch(e){}}
 fresher();addEventListener('visibilitychange',()=>{if(!document.hidden)fresher()});
 addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){if(fill())store();setup();list();run()}});
