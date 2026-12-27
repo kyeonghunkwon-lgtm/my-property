@@ -13,7 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from statistics import median
+from statistics import mean
 
 URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
 FILE = pathlib.Path(__file__).resolve().parent.parent / "data" / "deals.json"
@@ -25,8 +25,9 @@ def norm(s):
     return "".join((s or "").split()).lower()
 
 
-def floor_factor(f):
-    return 0.86 if f == 1 else 0.90 if f <= 3 else 0.93 if f <= 5 else 0.97 if f <= 9 else 1
+def kind(d):
+    """내 면적이면 0, 다른 면적이면 그 면적(㎡, 정수)."""
+    return d[5] if len(d) > 5 else 0
 
 
 def month_time(d):
@@ -34,13 +35,28 @@ def month_time(d):
 
 
 def base_price(deals, today):
-    """10층 이상으로 환산한 최근 거래 중간값(만원). 앱의 est()와 같은 식이다."""
+    """내 면적 6층 이상의 최근 거래 평균(만원). 앱의 highOf()와 같은 식이다."""
     t = month_time((today.year, today.month, today.day))
     for w in (3, 6, 9, 12):
-        a = [d for d in deals if t - w < month_time(d) <= t]
+        a = [d[4] for d in deals if not kind(d) and d[3] > 5 and t - w < month_time(d) <= t]
         if len(a) >= 3 or (w == 12 and a):
-            return round(median(d[4] / floor_factor(d[3]) for d in a), 1)
+            return round(mean(a), 1)
     return None
+
+
+def low_ratio(deals, today):
+    """최근 1년 5층 이하가 같은 면적, 앞뒤 3개월의 6층 이상 평균 대비 얼마에 팔렸는지. 앱의 lowOf()와 같은 식이다."""
+    t, rows = month_time((today.year, today.month, today.day)), []
+    for x in deals:
+        if x[3] <= 5:
+            h = [y[4] for y in deals if kind(y) == kind(x) and y[3] > 5 and abs(month_time(y) - month_time(x)) <= 3]
+            if len(h) >= 3:
+                rows.append((month_time(x), x[4] / mean(h)))
+    for w in (12, 24, 36):
+        a = [r for m, r in rows if t - w < m <= t]
+        if len(a) >= 3:
+            return round(mean(a), 4)
+    return round(mean(r for _, r in rows), 4) if rows else None
 
 
 def parse(xml, target):
@@ -55,11 +71,11 @@ def parse(xml, target):
         g = lambda k: (it.findtext(k) or "").strip()
         if norm(g("aptNm")) != norm(target["apt"]):
             continue
-        if not any(abs(float(g("excluUseAr")) - a) < 0.001 for a in target["areas"]):
-            continue
         if g("cdealType") or g("cdealDay") or g("dealingGbn") == "직거래":
             continue
-        out.append([int(g("dealYear")), int(g("dealMonth")), int(g("dealDay")), int(g("floor")), int(g("dealAmount").replace(",", ""))])
+        area = float(g("excluUseAr"))
+        own = any(abs(area - a) < 0.001 for a in target["areas"])
+        out.append([int(g("dealYear")), int(g("dealMonth")), int(g("dealDay")), int(g("floor")), int(g("dealAmount").replace(",", ""))] + ([] if own else [int(area)]))
     return int(root.findtext(".//totalCount") or 0), out
 
 
@@ -93,9 +109,9 @@ def merge(data, months, fresh, today):
     deals = sorted([d for d in data["deals"] if (d[0], d[1]) not in months] + fresh)
     day = today.isoformat()
     hist = [h for h in data.get("history", []) if h["asOf"] != day]
-    base = base_price(deals, today)
+    base, low = base_price(deals, today), low_ratio(deals, today)
     if base is not None:
-        hist.append({"asOf": day, "base": base})
+        hist.append({"asOf": day, "base": base, "low": low})
     return {"asOf": day, "deals": deals, "history": hist[-60:]}
 
 
