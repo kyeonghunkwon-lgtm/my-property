@@ -1,5 +1,5 @@
 // 인터넷이 되면 새 화면을, 안 되면 저장해 둔 화면을 보여준다. 대출 자료는 여기에 들어오지 않는다.
-const NAME = 'naebu-1', FONT = 'naebu-font';
+const NAME = 'naebu-2', FONT = 'naebu-font';
 const SHELL = ['./', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'data/deals.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(NAME).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

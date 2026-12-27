@@ -152,9 +152,18 @@ $('out').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(
 document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>$('file').click());
 const ask=(q,d)=>new Promise(r=>{$('aq').textContent=q;$('ad').textContent=d;$('ask').onclose=()=>r($('ask').returnValue=='y');$('ayes').onclick=()=>$('ask').close('y');$('ano').onclick=()=>$('ask').close('');$('ask').returnValue='';$('ask').showModal()});
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(e){return note('읽을 수 없는 파일입니다.')}
-  const w=valid(o);if(w)return note(w);
+  await take(o)};
+async function take(o){const w=valid(o);if(w)return note(w);if(D&&JSON.stringify(clean(o))==JSON.stringify(D)&&!o.sim)return note('이미 들어 있는 자료입니다.');
   if(D&&!await ask('지금 폰에 있는 자료를 바꿀까요?',`불러올 파일에는 납입 ${o.pays.length}건, 추가 상환 ${(o.extras||[]).length}건이 있습니다. 지금 자료(납입 ${D.pays.length}건)는 사라집니다.`))return;
-  const cur={S,U:{...U},MY};D=clean(o);store();S={};setup();takeSim(o.sim||(cur.S.N!==undefined?{...cur,S:{...cur.S,buy:D.home.buy,r1:RN,r2:RN}}:null));begin();note('불러왔습니다. 이 폰에만 저장됩니다.');navigator.storage?.persist?.()};
+  const cur={S,U:{...U},MY};D=clean(o);store();S={};setup();takeSim(o.sim||(cur.S.N!==undefined?{...cur,S:{...cur.S,buy:D.home.buy,r1:RN,r2:RN}}:null));begin();note('불러왔습니다. 이 폰에만 저장됩니다.');navigator.storage?.persist?.()}
+// 내 전용 QR: 주소의 # 뒤는 서버로 보내지지 않는다. 읽자마자 주소에서 지운다.
+async function fromQR(){const h=location.hash;if(!h.startsWith('#d='))return;history.replaceState(null,'',location.pathname);let o;
+  try{const b=Uint8Array.from(atob(h.slice(3).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),a=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()),d=x=>String(x).replace(/(....)(..)(..)/,'$1-$2-$3');
+    // 회차마다 앞 회차와 다른 만큼만 담겨 있다: [일+100×건너뛴 달, 금리 차이, 납입액 차이, 이자의 계산값과 차이]
+    let m=a[5],r=0,t=0,q=a[3];const pays=a[6].map(p=>{m+=1+Math.floor(p[0]/100);r+=p[1];t+=p[2];const it=Math.floor((2*q*r+120000)/240000)+p[3],pr=t-it;q-=pr;return{d:Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')+'-'+String(p[0]%100).padStart(2,'0'),rate:r/100,pr,it}});
+    o={type:'my-home',home:{name:a[0],floor:a[1],buy:a[2]},loan:{amount:a[3],months:a[4]},pays,extras:a[7].map(e=>({d:d(e[0]),pr:e[1]}))}}catch(e){return note('QR을 읽지 못했습니다. 다시 찍어 주세요.')}
+  await take(o)}
+addEventListener('hashchange',fromQR);
 $('show').onclick=()=>{U.show=U.show?0:1;run()};$('auto').onclick=()=>{U.pm=0;S.p=P0;run()};
 
 // ---- 숫자를 고친 직후 누른 버튼이 사라지지 않게, 누르는 동안에는 다시 그리지 않는다 ----
@@ -169,6 +178,6 @@ function begin(){$('empty').hidden=!!D;$('app').hidden=!D;$('basis').hidden=$('h
   try{const r=await fetch('data/deals.json',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();if(!Array.isArray(j.deals)||!isD(j.asOf))throw 0;DEALS=j}catch(e){}
   DL=DEALS.deals.map(d=>({t:d[0]*12+d[1]-1+d[2]/31,f:d[3],v:d[4],d}));
   if(D){D=clean(D);setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2'])if(S[k]==s.RN)S[k]=RN}
-  begin();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+  begin();fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){setup();list();run()}});
 }
