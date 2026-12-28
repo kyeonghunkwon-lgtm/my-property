@@ -1,6 +1,6 @@
 // 인터넷이 되면 새 화면을, 안 되면 저장해 둔 화면을 보여준다. 대출 자료는 여기에 들어오지 않는다.
-const NAME = 'naebu-15', FONT = 'naebu-font';
-const SHELL = ['./', 'app.js?v=15', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'data/deals.json'];
+const NAME = 'naebu-16', FONT = 'naebu-font';
+const SHELL = ['./', 'app.js?v=16', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'data/deals.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(NAME).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(k => Promise.all(k.filter(n => n.startsWith('naebu-') && n !== NAME && n !== FONT).map(n => caches.delete(n))))

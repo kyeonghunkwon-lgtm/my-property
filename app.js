@@ -1,13 +1,13 @@
 {
-// 이름과 금액 숨기기. 계산과 저장은 늘 진짜 값으로 하고 글자로 바꿀 때만 가린다. 비율(%)은 보인다. 켜고 끈 상태는 이 폰에 남는다.
+// 이름과 금액 숨기기. 계산과 저장은 늘 진짜 값으로 하고 글자로 바꿀 때만 가린다. 비율(%, 배)과 비율이 드러나는 원·막대 모양도 가린다. 켜고 끈 상태는 이 폰에 남는다.
 let HIDE=false;try{HIDE=localStorage.getItem('naebu.hide')=='1'}catch(e){}
-const DOT='•••',GUIDE='보이기를 누르면 볼 수 있습니다.',cut=s=>s.replace(/(?:[+−]?\d[\d,.]*|•••)(?:억원|억|만원|만|원(?!금))/g,DOT);
+const DOT='•••',GUIDE='보이기를 누르면 볼 수 있습니다.',cut=s=>s.replace(/(?:\d[\d.]*~)?(?:[+−]?\d[\d,.]*|•••)(?:억원|억|만원|만|원(?!금)|%p?|배)/g,DOT);
 const $=x=>document.getElementById(x),n=x=>HIDE?DOT:Math.round(x).toLocaleString('ko-KR'),sg=x=>HIDE?DOT:(Math.round(x)>0?'+':Math.round(x)<0?'−':'')+n(Math.abs(x)),ok=v=>HIDE?DOT:(v/1e4).toFixed(2)+'억',pc=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%';
 let D=null,DEALS={asOf:'',deals:[],history:[]},H=[],HF=[],I0=0,R0=0,B0=0,RN=0,MX=0,NOW=0,LEFT=0,BOR=0,FL=2,P0=0,DEF={},S={},MY=[];const U={basis:'all',hx:'price',hy:'year',pm:0,lp:0};
 const FD={p:['지금 집값','억',4,7,.01],N:['몇 년 뒤를 볼까','년 뒤',0,15,1],S:['이 구간의 길이','년',1,10,1],g1:['집값 한 해 변화','%',-6,8,.1],r1:['대출금리','%',2,8,.01],g2:['집값 한 해 변화','%',-6,8,.1],r2:['대출금리','%',2,8,.01],x:['해마다 원금 추가 상환','만원',0,5000,100],buy:['취득가','억',1,9,.01],sell:['팔 때 드는 비용','%',0,3,.1],alt:['다른 투자 수익률(한 해)','%',0,15,.5],lr:['앞으로의 금리','%',2,8,.01],lo:['지금 한 번에 더 갚기','만원',0,10000,100],lx:['해마다 더 갚기','만원',0,3000,50],gl:['목표 이익','만원',0,30000,500]};
 // 막대가 한 번에 움직이는 양, －/＋ 한 번, 숫자를 적는 간격, (다르면) 눈금을 긋는 간격
 const GR={p:[.25,.05,1],N:[1,1,3],S:[1,1,3],g1:[.2,.2,2,1],r1:[.05,.05,1,.5],g2:[.2,.2,2,1],r2:[.05,.05,1,.5],x:[500,100,1000],buy:[.25,.05,1],sell:[.5,.1,1],alt:[1,.5,5],lr:[.05,.05,1,.5],lo:[500,100,2500],lx:[100,50,1000],gl:[1000,500,10000]};
-const mk=(box,ks)=>$(box).innerHTML=ks.map(k=>{const f=FD[k];return(/억|만원/.test(f[1])?`<p class="sub mask">${f[0]}: ${GUIDE}</p>`:'')+`<div class="ctl${/억|만원/.test(f[1])?' mny':''}"><label for="n_${k}">${f[0]}</label><span class="v"><input type="number" id="n_${k}" inputmode="decimal" min="${f[2]}" max="${f[3]}" step="any">${f[1]}</span><div class="sl"><button type="button" class="nd" data-k="${k}" data-w="-1" aria-label="${f[0]} 한 칸 내리기">−</button><div class="tr" id="z_${k}"><input type="range" id="s_${k}" aria-label="${f[0]} 막대" min="${f[2]}" max="${f[3]}" step="${f[4]}"><div class="tk" id="t_${k}" aria-hidden="true"></div></div><button type="button" class="nd" data-k="${k}" data-w="1" aria-label="${f[0]} 한 칸 올리기">＋</button></div><p class="lg" id="l_${k}"></p></div>`}).join('');
+const mk=(box,ks)=>$(box).innerHTML=ks.map(k=>{const f=FD[k];return(/억|만원|%/.test(f[1])?`<p class="sub mask">${f[0]}: ${GUIDE}</p>`:'')+`<div class="ctl${/억|만원|%/.test(f[1])?' mny':''}"><label for="n_${k}">${f[0]}</label><span class="v"><input type="number" id="n_${k}" inputmode="decimal" min="${f[2]}" max="${f[3]}" step="any">${f[1]}</span><div class="sl"><button type="button" class="nd" data-k="${k}" data-w="-1" aria-label="${f[0]} 한 칸 내리기">−</button><div class="tr" id="z_${k}"><input type="range" id="s_${k}" aria-label="${f[0]} 막대" min="${f[2]}" max="${f[3]}" step="${f[4]}"><div class="tk" id="t_${k}" aria-hidden="true"></div></div><button type="button" class="nd" data-k="${k}" data-w="1" aria-label="${f[0]} 한 칸 올리기">＋</button></div><p class="lg" id="l_${k}"></p></div>`}).join('');
 mk('c0',['p','N']);mk('c1',['S','g1','r1']);mk('c2',['g2','r2']);mk('c3',['x']);mk('c4',['buy','sell','alt']);mk('c5',['lr','lo','lx']);mk('c6',['gl']);
 function sim(o,N){let b=B0,p=o.p*1e4,ci=0,cp=0;const P=[p],I=[0],F=[],Bl=[b];for(let m=1;m<=N*12;m++){const one=m<=o.S*12,r=(one?o.r1:o.r2)/1200,k=LEFT-m+1,pay=b<=0?0:r?b*r/(1-(1+r)**-k):b/k,it=b*r;let pr=Math.min(b,pay-it);b-=pr;if(m%12==0){const e=Math.min(b,o.x);b-=e;pr+=e}ci+=it;cp+=pr;p*=(1+(one?o.g1:o.g2)/100)**(1/12);P.push(p);I.push(ci);F.push(it+pr);Bl.push(b)}return{P,I,F,p,ci,cp,b,Bl}}
 const all=()=>U.basis=='all',start=o=>all()?o.buy*1e4+I0:o.p*1e4;
@@ -53,7 +53,7 @@ function tor(){const s=$('tor'),w=s.clientWidth;if(!w)return;const b=net(S,S.N),
 s.innerHTML=L.map((d,i)=>{const Y=i*66;return T(0,Y+15,d[0],'start',B)+(d[1]<-.5?`<rect x="${m+d[1]*k}" y="${Y+24}" width="${-d[1]*k}" height="26" rx="3" fill="var(--neg)"/>`+T(m+d[1]*k-6,Y+42,sg(d[1]),'end'):'')+(d[2]>.5?`<rect x="${m}" y="${Y+24}" width="${d[2]*k}" height="26" rx="3" fill="var(--a)"/>`+T(m+d[2]*k+6,Y+42,sg(d[2])):'')}).join('')+`<line x1="${m}" x2="${m}" y1="20" y2="322" stroke="var(--sub)"/>`}
 const row=(a,b,s='')=>`<div class="row"><span>${a}${s?`<span class="sub">${s}</span>`:''}</span><b>${b}</b></div>`;
 function rateC(){const s=$('rate'),w=s.clientWidth,h=280;if(!w)return;const A=[];H.forEach((r,i)=>{i%3?0:A.push([r.ym,r.rate,0,0]);A.at(-1)[2]+=r.it;A.at(-1)[3]++});const b=w/A.length,mx=Math.max(...A.map(d=>d[1])),nar=b<40;$('rh').textContent=`금리는 ${H[0].rate}%에서 ${mx}%까지 올랐다가 지금 ${RN}%입니다`;
-s.innerHTML=A.map((d,k)=>{const Hh=d[1]/mx*(h-64),Xx=k*b+b/2,L=k==A.length-1;return`<rect x="${Xx-b*.39}" y="${h-26-Hh}" width="${b*.78}" height="${Hh}" rx="3" fill="var(--${L?'hot':'b'})"/>`+(nar&&(k%3||A.length-k<3)&&!L&&d[1]!=mx?'':T(L?w:Xx,h-32-Hh,d[1].toFixed(nar?1:2),L?'end':'middle',L?HT:B))+(nar?'':T(Xx,h-36,n(d[2]),'middle','style="fill:#fff;font-weight:500"'))+(nar&&(k%4||A.length-k<3)&&!L?'':T(L?w:Xx,h-7,L?'지금':d[0].slice(2).replace('-','.'),L?'end':'middle'))+`<rect x="${k*b}" y="0" width="${b}" height="${h-26}" fill="transparent" data-t="${d[0]}부터 ${d[3]}달: 금리 ${d[1]}%, 이자 ${n(d[2])}만원"/>`}).join('')}
+s.innerHTML=A.map((d,k)=>{const Hh=d[1]/mx*(h-64),Xx=k*b+b/2,L=k==A.length-1;return`<rect x="${Xx-b*.39}" y="${h-26-Hh}" width="${b*.78}" height="${Hh}" rx="3" fill="var(--${L?'hot':'b'})"/>`+(nar&&(k%3||A.length-k<3)&&!L&&d[1]!=mx?'':T(L?w:Xx,h-32-Hh,HIDE?DOT:d[1].toFixed(nar?1:2),L?'end':'middle',L?HT:B))+(nar?'':T(Xx,h-36,n(d[2]),'middle','style="fill:#fff;font-weight:500"'))+(nar&&(k%4||A.length-k<3)&&!L?'':T(L?w:Xx,h-7,L?'지금':d[0].slice(2).replace('-','.'),L?'end':'middle'))+`<rect x="${k*b}" y="0" width="${b}" height="${h-26}" fill="transparent" data-t="${d[0]}부터 ${d[3]}달: 금리 ${d[1]}%, 이자 ${n(d[2])}만원"/>`}).join('')}
 function deal(){const s=$('deal'),w=s.clientWidth,h=340,l=48,r=8;if(!w||!DL.length)return;const v=DL.map(d=>d.v),p=S.p*1e4,lo=Math.min(...v,p)-1500,hi=Math.max(...v,p)+1500,x0=DL[0].t-.5,x1=NOW+.5,x=t=>l+(t-x0)/(x1-x0)*(w-l-r),y=q=>h-28-(q-lo)/(hi-lo)*(h-40);let yr='';for(let q=Math.ceil(x0/12);q*12<=x1;q++)yr+=T(x(q*12),h-8,q,'middle');
 s.innerHTML=ticks(lo,hi).map(q=>`<line x1="${l}" x2="${w-r}" y1="${y(q)}" y2="${y(q)}" stroke="var(--line)"/>`+T(l-7,y(q)+4,(q/1e4).toFixed(1)+'억','end')).join('')+yr+`<line x1="${l}" x2="${w-r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--hot)" stroke-width="2" stroke-dasharray="6 5"/>`+T(l+5,y(p)-8,'내 집 '+ok(p),'start',HT)+DL.map(d=>`<circle cx="${x(d.t)}" cy="${y(d.v)}" r="5.5" fill="var(--${d.f<=5?'b':d.f<=9?'c':'a'})" stroke="var(--soft)" stroke-width="1.5"/><circle cx="${x(d.t)}" cy="${y(d.v)}" r="11" fill="transparent" data-t="${d.d[0]}년 ${d.d[1]}월 ${d.d[2]}일, ${d.f}층, ${n(d.v)}만원"/>`).join('')}
 function run(skip){const z=sim(S,S.N),e=net(S,S.N,z),b=be(S,z),p0=S.p*1e4,w=S.N?S.N+'년 뒤':'지금 팔면',win=e>=0;
@@ -157,7 +157,7 @@ function netBy(v){const b=U.basis;U.basis=v;const r=net(S,S.N);U.basis=b;return 
 const set=(q,v)=>document.querySelectorAll(q).forEach(e=>e.textContent=v);
 function extra(){
   for(const v of['all','now'])$('v_'+v).textContent=v=='now'&&!S.N?'0만원':sg(netBy(v))+'만원';
-  $('who').textContent=HIDE?'이름과 금액을 숨기고 있습니다.':`${D.home.name} ${FL}층, 취득가 ${ok(S.buy*1e4)}, 대출 ${ok(D.loan.amount/1e4)}`;
+  $('who').textContent=HIDE?'이름, 금액, 비율을 숨기고 있습니다.':`${D.home.name} ${FL}층, 취득가 ${ok(S.buy*1e4)}, 대출 ${ok(D.loan.amount/1e4)}`;
   hideBtn();
   $('auto').hidden=!U.pm;$('pnote').textContent=U.pm?`직접 넣은 집값입니다. 실거래로 추정한 값은 ${ok(P0*1e4)}입니다.`:'집값은 실거래로 추정한 값이고, 거래가 새로 들어오면 따라 바뀝니다.';
   set('[data-own]',n(S.buy*1e4-BOR));set('[data-cnt]',H.length);set('[data-left]',LEFT);set('[data-t0]',(m=>Math.floor(m/12)+'년 '+(m%12+1)+'월')(H[0].t-1));set('[data-span]',kym(H[0].ym)+'~'+kym(H.at(-1).ym));
@@ -182,16 +182,17 @@ const pmt=(b,r,k)=>b<=0||k<1?0:r?b*r/(1-(1+r)**-k):b/k;
 function sched(rate,lo=0,lx=0,term=1){const r=rate/1200,p0=pmt(B0,r,LEFT);let b=B0,it=0;const rows=[],e0=Math.min(b,lo);b-=e0;
   for(let m=1;m<=LEFT&&b>1e-6;m++){const i=b*r,p=term?p0:pmt(b,r,LEFT-m+1);let q=Math.min(b,p-i);if(m==LEFT)q=b;b-=q;let e=0;if(m%12==0&&lx){e=Math.min(b,lx);b-=e}it+=i;rows.push({i,q,e,b:Math.max(0,b)})}
   return{rows,it,m:rows.length,p:rows[0]?rows[0].i+rows[0].q:0,e0,tot:it+B0}}
-const seg=(id,L)=>{const t=L.reduce((a,d)=>a+d[1],0);$(id).innerHTML=L.map(d=>`<i style="width:${d[1]/t*100}%;background:var(--${d[2]})" data-t="${d[0]} ${big(d[1])}, ${(d[1]/t*100).toFixed(1)}%"></i>`).join('')};
+const BLANK='<i style="width:100%;background:var(--line)"></i>';
+const seg=(id,L)=>{const t=L.reduce((a,d)=>a+d[1],0);$(id).innerHTML=HIDE?BLANK:L.map(d=>`<i style="width:${d[1]/t*100}%;background:var(--${d[2]})" data-t="${d[0]} ${big(d[1])}, ${(d[1]/t*100).toFixed(1)}%"></i>`).join('')};
 // 집값을 원으로 나눈 그림. 바깥의 얇은 선이 내 순자산이고, 이자는 집값에 들어 있지 않아 아래에 따로 그린다.
 function donut(id,L,eq,rate,own,it,pr,net){const t=L.reduce((a,d)=>a+d[1],0),R=92,Q=2*Math.PI*R,R2=116,Q2=2*Math.PI*R2,me=Math.max(0,Math.min(1,eq/t)),paid=pr+it;let o=0;
   const arc=(r,len,all,off,c,w,x='')=>`<circle cx="130" cy="130" r="${r}" fill="none" stroke="var(--${c})" stroke-width="${w}" stroke-dasharray="${len} ${all-len}" stroke-dashoffset="${-off}" transform="rotate(-90 130 130)" ${x}/>`;
-  $(id).innerHTML=`<svg viewBox="0 0 260 260" role="img" aria-label="순자산율 ${rate}, ${L.map(d=>d[0]+' '+d[3]).join(', ')}">`+L.map(d=>{const l=d[1]/t*Q,g=L.length>1?Math.min(3,l*.4):0,s=arc(R,l-g,Q,o+g/2,d[2],28,`data-t="${d[0]} ${big(d[1])}, 집값의 ${d[3]}"`);o+=l;return s}).join('')
-    +(me>.02?arc(R2,me*Q2-3,Q2,1.5,'ink',3,'stroke-linecap="round" opacity=".75"'):'')
+  $(id).innerHTML=`<svg viewBox="0 0 260 260" role="img" aria-label="${HIDE?'숨긴 그래프':`순자산율 ${rate}, ${L.map(d=>d[0]+' '+d[3]).join(', ')}`}">`+(HIDE?arc(R,Q,Q,0,'line',28):L.map(d=>{const l=d[1]/t*Q,g=L.length>1?Math.min(3,l*.4):0,s=arc(R,l-g,Q,o+g/2,d[2],28,`data-t="${d[0]} ${big(d[1])}, 집값의 ${d[3]}"`);o+=l;return s}).join(''))
+    +(me>.02&&!HIDE?arc(R2,me*Q2-3,Q2,1.5,'ink',3,'stroke-linecap="round" opacity=".75"'):'')
     +`<text x="130" y="104" text-anchor="middle" class="d1">내 순자산율</text><text x="130" y="143" text-anchor="middle" class="d2">${rate}</text><text x="130" y="169" text-anchor="middle" class="d1">${big(eq).replace('-','−')}</text></svg>`
     +`<div class="dl lgd">${L.map(d=>`<span>${dot(d[2])}${d[0]}<b>${d[3]}</b></span>`).join('')}</div>`
     +`<div class="ds"><div><span>순수 내 돈</span><b>${man_(own+pr)}</b></div><div><span>낸 이자</span><b>${man_(it)}</b></div><div><span>이자 뺀 ${net<0?'손실':'수익'}</span><b style="color:var(--${net<0?'neg':'a'})">${sg(net)}만원</b></div></div>`
-    +(paid>0?`<div class="di"><p><span>은행에 낸 돈</span><b>${man_(paid)}</b></p><div class="stk"><i style="width:${pr/paid*100}%;background:var(--c)" data-t="상환한 원금 ${man_(pr)}"></i><i style="width:${it/paid*100}%;background:var(--neg)" data-t="이자 ${man_(it)}"></i></div><p class="lgd"><span>${dot('c')}원금 ${(100-Math.round(it/paid*100))}%</span><span>${dot('neg')}이자 ${Math.round(it/paid*100)}%</span></p></div>`:'')}
+    +(paid>0?`<div class="di"><p><span>은행에 낸 돈</span><b>${man_(paid)}</b></p><div class="stk">${HIDE?BLANK:`<i style="width:${pr/paid*100}%;background:var(--c)" data-t="상환한 원금 ${man_(pr)}"></i><i style="width:${it/paid*100}%;background:var(--neg)" data-t="이자 ${man_(it)}"></i>`}</div><p class="lgd"><span>${dot('c')}원금 ${(100-Math.round(it/paid*100))}%</span><span>${dot('neg')}이자 ${Math.round(it/paid*100)}%</span></p></div>`:'')}
 const dot=c=>`<i style="background:var(--${c})"></i>`;
 // 집값(v)을 처음 넣은 돈, 상환한 원금(pr), 집값 변화, 남은 대출(b)로 나눈다. 앞의 셋을 더하면 내 몫이고, 낸 이자(it)는 내 몫에 남지 않아 따로 뺀다.
 function share(id,o,s,w=['지금까지','집값이']){const by=S.buy*1e4,own=by-BOR,g=o.v-by,eq=o.v-o.b,net=g-o.it,part=own>=0&&g>=0,t=c=>part?dot(c):'',
@@ -279,7 +280,7 @@ function goal_(){const f=N=>{const z=sim(S,N);return[be(S,z)+S.gl/(1-S.sell/100)
   $('go').innerHTML=[...new Set([1,3,5,7,10,N])].sort((a,b)=>a-b).map(k=>{const v=f(k),r=g(k);return row(`${k}년 뒤에 판다면`,ok(v[0]),r<=0?`지금보다 낮아도 됩니다(해마다 ${pc(r)}).`:`해마다 ${pc(r)} 올라야 합니다. ${v[1]>=v[0]?'지금 넣은 조건이면 넘습니다.':'지금 넣은 조건으로는 '+man_(v[0]-v[1])+' 모자랍니다.'}`)}).join('')}
 function tabs(){home_();({loan:loan_,price:price_,sim:goal_})[TAB]?.()}
 function go(k){TAB=k;for(const v of['home','loan','price','sim','rec'])$('t-'+v).hidden=v!=k;$('toph').hidden=k=='sim'&&!!D;$('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==k));$('sc').scrollTo(0,0);if(D)run()}
-$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};$('duego').onclick=()=>{fixr=0;go('rec');rbox();$('rt_v').focus()};
+$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)};$('duego').onclick=()=>{if(HIDE)return note(GUIDE);fixr=0;go('rec');rbox();$('rt_v').focus()};
 $('nav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab=='home'));
 
 // ---- 납입 관리 ----
@@ -362,7 +363,7 @@ function begin(){$('empty').hidden=!!D;$('app').hidden=$('nav').hidden=!D;$('bas
   let c=0;if(D){D=clean(D);c=fill();if(c)store();setup();takeSim(read('naebu.sim'));const s=read('naebu.sim');if(s?.RN&&s.RN!=RN)for(const k of['r1','r2','lr'])if(S[k]==s.RN)S[k]=RN}
   begin();if(c)note(`${c}달치 납입을 계산해 넣었습니다.`);fromQR();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 // 새 버전이 올라왔으면 스스로 새로 연다. 입력 중이거나 창이 열려 있으면 다음 기회로 미룬다.
-const VER=15;$('ver').textContent='앱 버전 '+VER;
+const VER=16;$('ver').textContent='앱 버전 '+VER;
 async function fresher(){try{const t=await(await fetch('./?t='+Date.now(),{cache:'no-store'})).text(),v=+(t.match(/app\.js\?v=(\d+)/)||[])[1];if(v>VER&&!document.querySelector('dialog[open]')&&!/INPUT/.test(document.activeElement?.tagName)&&read('naebu.up')!==v){keep('naebu.up',v);location.reload()}}catch(e){}}
 fresher();addEventListener('visibilitychange',()=>{if(!document.hidden)fresher()});
 addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&Math.floor(tt(today())*31)!=Math.floor(NOW*31)){if(fill())store();setup();list();run()}});
